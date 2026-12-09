@@ -28,9 +28,9 @@ jobs:
         run: bin/setup ${{ matrix.sys }}
       - name: run
         run: |
-          bin/new -s ${{ matrix.sys }} t p9=$PWD
-          echo 'bind /mnt/host/p9 /n/src' >>${{ matrix.sys }}/cfg/t/ns
-          timeout=600 bin/run t p9/test/hello.rc greet=hello
+          bin/new -s ${{ matrix.sys }} t src=$PWD
+          echo 'bind /mnt/host/src /n/src' >>${{ matrix.sys }}/cfg/t/ns
+          timeout=600 bin/run t src/test/hello.rc greet=hello
       - name: docker
         run: |
           docker build --build-arg sys=${{ matrix.sys }} -t p9vm:${{ matrix.sys }} .
