@@ -19,16 +19,16 @@ of one root boot side by side.  An instance runs once at a time.
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
 	bin/new [-s sys] name [tag=dir...]
-		make instance name: dir is /n/share/tag in the
+		make instance name: dir is /n/host/tag in the
 		machine; the vmsh port is the next free one
 	bin/run name [script [var=value...]]
-		boot name, run script (a path in /n/share) with the
+		boot name, run script (a path in /n/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's
 	bin/vmsh name [command]
 		rc in the running machine
 
-In the machine, /n/share/out is the host's work/name: the
+In the machine, /n/host/out is the host's work/name: the
 script's output (log) and status are there, and anything else
 the script leaves.  /tmp is a ramfs.  The machine turns itself
 off after the script, unless keep=1 is among the variables or
@@ -44,8 +44,8 @@ Example:
 
 	bin/setup
 	bin/new d3a d3=$home/draw3d src=$home/9front-git
-	echo 'bind /n/share/d3 /n/d3
-	bind /n/share/src /n/src' >>9front/cfg/d3a/ns
+	echo 'bind /n/host/d3 /n/d3
+	bind /n/host/src /n/src' >>9front/cfg/d3a/ns
 	bin/run d3a d3/ref/9front/check.rc
 
 Variables in vm (new writes them; edit to taste):
@@ -72,7 +72,7 @@ at once, instead of TCP's 75 s of retries.
 Docker: see Dockerfile.  An image is for one system (--build-arg
 sys=9front, or 9legacy) and has only its tools; the root is
 mounted from the host on /9 (an image FROM it may COPY one in).
-Its entry, bin/ci, runs instance ci, whose share is /share as it is
+Its entry, bin/ci, runs instance ci, whose share is /vm as it is
 (a container has no mount namespaces to compose shares in): mount
-the tree on /share/src and the output on /share/out.  Under
+the tree on /vm/src and the output on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.

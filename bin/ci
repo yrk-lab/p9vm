@@ -1,12 +1,12 @@
 #!/bin/bash
 # ci script [var=value...]
-#	The container's entry: run script (a path in /share) on
+#	The container's entry: run script (a path in /vm) on
 #	instance ci of the root in /9, made the first time: its share
-#	is /share, and /share/src is /n/src.
+#	is /vm, and /vm/src is /n/src.
 . "$(dirname "$0")/../lib/fns"
 export root=/9
 [ -d $root/cfg/ci ] || {
-	"$here/bin/new" ci /share &&
-	echo 'bind /n/share/src /n/src' >>$root/cfg/ci/ns
+	"$here/bin/new" ci /vm &&
+	echo 'bind /n/host/src /n/src' >>$root/cfg/ci/ns
 } || fatal "no root: mount one on $root"
 exec "$here/bin/run" ci "$@"

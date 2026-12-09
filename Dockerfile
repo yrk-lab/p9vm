@@ -1,7 +1,7 @@
 # p9vm in a container, for one system, sys (a file in lib): one
-# instance, ci, of the root in /9, whose share is /share as it is.
-# Mount a tree on /share/src (/n/src in the machine) and a
-# directory for the output on /share/out.
+# instance, ci, of the root in /9, whose share is /vm as it is.
+# Mount a tree on /vm/src (/n/src in the machine) and a
+# directory for the output on /vm/out.
 #
 # The root is mounted from the host (made there by bin/setup, which
 # loop-mounts the ISO, as a container cannot), so the image is the
@@ -9,7 +9,7 @@
 #
 #	docker build --build-arg sys=$sys -t p9vm:$sys .
 #	docker run --rm --device /dev/kvm -v $PWD/$sys:/9 \
-#		-v $tree:/share/src -v $out:/share/out p9vm:$sys src/test.rc
+#		-v $tree:/vm/src -v $out:/vm/out p9vm:$sys src/test.rc
 #
 # For CI, an image FROM this one can COPY a root to /9: each
 # container then has a root of its own.  Without /dev/kvm QEMU
@@ -36,7 +36,7 @@ COPY bin/ci bin/new bin/run bin/vmsh bin/
 COPY lib/fns lib/ns lib/termrc lib/u9share lib/$sys lib/
 COPY test test
 COPY --from=build /p9vm/u9fs u9fs
-RUN mkdir -p /9 /share/etc /share/out /share/src \
-	&& echo 'root:x:0:0::/:/bin/false' >/share/etc/passwd \
-	&& echo 'root:x:0:' >/share/etc/group
+RUN mkdir -p /9 /vm/etc /vm/out /vm/src \
+	&& echo 'root:x:0:0::/:/bin/false' >/vm/etc/passwd \
+	&& echo 'root:x:0:' >/vm/etc/group
 ENTRYPOINT ["bin/ci"]

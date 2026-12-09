@@ -17,8 +17,8 @@ check variable $greet hello
 check ns `{test -d /n/src/test && echo yes} yes
 echo $sysname >/tmp/hello.$sysname
 check tmp `{test -e /usr/$user/tmp/hello.$sysname || echo own} own
-echo $sysname >/n/share/out/hello
-check out `{cat /n/share/out/hello} $sysname
+echo $sysname >/n/host/out/hello
+check out `{cat /n/host/out/hello} $sysname
 date
 if(! ~ $#fail 0)
 	exit $"fail
