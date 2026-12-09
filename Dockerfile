@@ -33,10 +33,9 @@ RUN test -n "$sys" \
 	&& apk add --no-cache qemu-system-x86_64 bash util-linux-misc coreutils netcat-openbsd
 WORKDIR /p9vm
 COPY bin/ci bin/new bin/run bin/vmsh bin/
-COPY lib/fns lib/ns lib/termrc lib/u9host lib/$sys lib/
+COPY lib/fns lib/ns lib/termrc lib/$sys lib/
+COPY kern kern
 COPY test test
 COPY --from=build /p9vm/u9fs u9fs
-RUN mkdir -p /9 /vm/etc /vm/out /vm/src \
-	&& echo 'root:x:0:0::/:/bin/false' >/vm/etc/passwd \
-	&& echo 'root:x:0:' >/vm/etc/group
+RUN mkdir -p /9 /vm/out /vm/src
 ENTRYPOINT ["bin/ci"]
