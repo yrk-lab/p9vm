@@ -39,4 +39,5 @@ COPY --from=build /p9vm/u9fs u9fs
 RUN mkdir -p /9 /vm/etc /vm/out /vm/src \
 	&& echo 'root:x:0:0::/:/bin/false' >/vm/etc/passwd \
 	&& echo 'root:x:0:' >/vm/etc/group
+LABEL org.opencontainers.image.source=https://github.com/yrk-lab/p9vm
 ENTRYPOINT ["bin/ci"]

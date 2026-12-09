@@ -77,5 +77,24 @@ Its entry, bin/ci, runs instance ci, whose host dir is /vm as it is
 the tree on /vm/src and the output on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.
 
+Published, with its root on /9: ghcr.io/yrk-lab/p9vm:9front and
+ghcr.io/yrk-lab/p9vm:9legacy.
+
+	docker run --rm --device /dev/kvm -v $PWD:/vm/src \
+		ghcr.io/yrk-lab/p9vm:9front src/test.rc
+
+In GitHub Actions, as a job's container (the checkout on /vm/src):
+
+	container:
+	  image: ghcr.io/yrk-lab/p9vm:9front
+	  options: --device /dev/kvm
+	  volumes:
+	    - /home/runner/work/REPO/REPO:/vm/src
+	steps:
+	  - uses: actions/checkout@v7
+	  - run: /p9vm/bin/ci src/test.rc
+
 CI: .github/workflows/ci.yml makes each root (the ISO cached) and
-runs test/hello.rc by bin/run and by the system's image.
+runs test/hello.rc by bin/run and by the system's image; on main
+it publishes the images, roots in, and runs the test in each as a
+job's container.
