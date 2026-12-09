@@ -76,3 +76,6 @@ Its entry, bin/ci, runs instance ci, whose host dir is /vm as it is
 (a container has no mount namespaces to compose host dirs in): mount
 the tree on /vm/src and the output on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.
+
+CI: .github/workflows/ci.yml makes each root (the ISO cached) and
+runs test/hello.rc by bin/run and by the system's image.
