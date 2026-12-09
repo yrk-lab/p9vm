@@ -4,7 +4,8 @@
 #	release's ISO (iso=file, or downloaded into dl/), and u9fs.
 #	9front's root is served by u9fs, which keeps the files' modes:
 #	the ISO is read with bsdtar, or loop-mounted (sudo).  rel picks
-#	the 9front release (default 11952).  u9fs: only u9fs.
+#	the 9front release (default 11952).  u9fs: only u9fs;
+#	u9fsflags adds to its CFLAGS.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 sys=${1:-9front}
