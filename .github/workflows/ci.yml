@@ -1,0 +1,42 @@
+# Make each system's root (the ISO cached), then run test/hello.rc
+# on it twice: by bin/run on the runner, and by the system's image.
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sys: [9front, 9legacy]
+    steps:
+      - uses: actions/checkout@v7
+      - name: kvm, user namespaces, qemu
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86
+      - uses: actions/cache@v6
+        with:
+          path: dl
+          key: iso-${{ matrix.sys }}-${{ hashFiles(format('lib/{0}', matrix.sys)) }}
+      - name: setup
+        run: bin/setup ${{ matrix.sys }}
+      - name: run
+        run: |
+          bin/new -s ${{ matrix.sys }} t src=$PWD
+          echo 'bind /mnt/host/src /n/src' >>${{ matrix.sys }}/cfg/t/ns
+          timeout=600 bin/run t src/test/hello.rc greet=hello
+      - name: docker
+        run: |
+          docker build --build-arg sys=${{ matrix.sys }} -t p9vm:${{ matrix.sys }} .
+          mkdir -p out
+          docker run --rm --device /dev/kvm -e timeout=600 \
+            -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
+            p9vm:${{ matrix.sys }} src/test/hello.rc greet=hello
+      - if: failure()
+        run: tail -n 40 work/*/console out/console 2>/dev/null || true

@@ -2,7 +2,7 @@
 # new [-s sys] name [tag=dir... | /dir]
 #	Make instance name in the root, here/sys or $root: cfg/name/vm,
 #	termrc and ns.  sys is a file in lib, by default the first.
-#	Each dir is /n/host/tag in the machine; a single /dir is served
+#	Each dir is /mnt/host/tag in the machine; a single /dir is served
 #	as it is (Docker: README).  The vmsh port is one past the
 #	highest the instances here have (from 17101).
 set -euo pipefail
@@ -25,7 +25,7 @@ c=$root/cfg/$name
 for s; do
 	d=${s#*=}
 	[[ $s =~ ^[a-z][a-z0-9]*=/ && ${s%%=*} != out ]] || [[ $# = 1 && $s == /* ]] ||
-		fatal "bad share $s: tag=/dir (not out), or a single /dir"
+		fatal "bad host dir $s: tag=/dir (not out), or a single /dir"
 	[ -d "$d" ] || fatal "no directory $d"
 done
 
@@ -42,11 +42,10 @@ cpus=\${cpus:-2}
 kernel=\${kernel:-$kernel}
 qemu=\${qemu:-}
 nic=$nic
-v9p=$v9p
 args='$args'
 vmsh=$port
 fwd=
-share='$*'
+host='$*'
 EOF
-cp "$here/lib/termrc" "$here/lib/ns" "$here/kern/$sys/9pu" "$c/"
+cp "$here/lib/termrc" "$here/lib/ns" "$c/"
 echo "$c: vmsh port $port"

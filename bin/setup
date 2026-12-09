@@ -41,8 +41,9 @@ if [ ! -d "$root/rc" ]; then
 fi
 
 # u9fs serves the root chrooted, as id 0 (in a user namespace, or a
-# container's root), and looks users up in its etc/passwd
-mkdir -p "$root/etc" "$root/cfg"
+# container's root), and looks users up in its etc/passwd; 9legacy
+# has no mntgen on /mnt, so mnt/host is made
+mkdir -p "$root/etc" "$root/cfg" "$root/mnt/host"
 for u in $(id -un) root; do
 	grep -qs "^$u:" "$root/etc/passwd" || echo "$u:x:0:0::/:/bin/false" >>"$root/etc/passwd"
 	grep -qs "^$u:" "$root/etc/group" || echo "$u:x:0:" >>"$root/etc/group"

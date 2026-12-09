@@ -1,3 +1,3 @@
 # /cfg/$sysname/ns (from p9vm's lib/ns): the run's namespace, added
-# (newns -a) once the shares are on /n/host; variables from the
-# boot line may be used, as bind /n/host/$tree /n/src
+# (newns -a) once the host dirs are on /mnt/host; variables from the
+# boot line may be used, as bind /mnt/host/$tree /n/src

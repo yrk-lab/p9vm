@@ -1,9 +1,8 @@
 #!/bin/bash
 # run name [script [var=value...]]
 #	Boot instance name (cfg/name in a root here, or in $root) under
-#	QEMU, sysname=name, its root from u9fs and its shares and out
-#	as virtio-9p devices, and run script, a path in /n/host, with
-#	the variables on the boot line: they are its
+#	QEMU, sysname=name, its root from u9fs, and run script, a path
+#	in /mnt/host, with the variables on the boot line: they are its
 #	environment.  Its output is work/name/log (printed), the console
 #	work/name/console, QEMU's monitor work/name/mon; the exit status
 #	is the script's.  timeout (seconds, default 3600) ends a run that
@@ -22,23 +21,11 @@ flock -n 9 || fatal "$name is running"
 . "$c/vm"
 [[ $kernel == /* ]] || kernel=$root/$kernel
 
-# out is /n/host/out: work/name, or the prepared share's own
+# out is /mnt/host/out: work/name, or the prepared host dir's own
 out=$here/work/$name
-[[ $share == /* ]] && out=$share/out
-mkdir -p "$out"
+[[ $host == /* ]] && out=$host/out
+mkdir -p "$out/.fs"
 rm -f "$out/log" "$out/status" "$out/console"
-
-# each share is a virtio-9p device whose mount tag is its name in
-# /n/host; a single /dir is tag host, /n/host itself
-dev=
-n=0
-s=($share out="$out")
-[[ $share == /* ]] && s=(host="$share")
-for t in "${s[@]}"; do
-	dev="$dev -fsdev local,id=h$n,path=${t#*=},security_model=none,multidevs=remap"
-	dev="$dev -device virtio-9p-pci,fsdev=h$n,mount_tag=${t%%=*}${v9p-}"
-	n=$((n+1))
-done
 
 # as id 0 (a container) no user namespace is needed, or to be had.
 # auth is QEMU's host, which refuses bootrc's ask for secstore keys
@@ -47,9 +34,10 @@ ns=
 [ "$(id -u)" = 0 ] || ns='unshare -r'
 fs=10.0.2.100
 net="user,id=n0,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
+net="$net,guestfwd=tcp:$fs:565-cmd:${ns:+$ns -m} $here/lib/u9host $c/vm $out"
 net="$net,hostfwd=tcp:127.0.0.1:$vmsh-:17019${fwd:+,$fwd}"
 timeout "${timeout:-3600}" qemu-system-x86_64 -accel kvm -accel tcg -cpu max \
-	-m "$mem" -smp "$cpus" -nographic -no-reboot -kernel "$kernel" $dev $qemu \
+	-m "$mem" -smp "$cpus" -nographic -no-reboot -kernel "$kernel" $qemu \
 	-append "nobootprompt=tcp fs=$fs auth=10.0.2.2 console=0 b115200 user=glenda sysname=$name script=$script $args $*" \
 	-netdev "$net" -device "$nic,netdev=n0" \
 	-monitor "unix:$out/mon,server=on,wait=off" \

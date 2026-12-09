@@ -1,9 +1,7 @@
 # 9front: where setup gets the root (unz uncompresses it), and
-# how new boots an instance: the kernel has virtio9p(3), v9p is
-# more for QEMU's virtio-9p-pci (its driver is virtio 1.0 only)
+# how new boots an instance
 url=https://9front.org/iso/9front-${rel:-11952}.amd64.iso.gz
-kernel='$here/kern/9front/9pc64'
-v9p=,disable-legacy=on
+kernel=amd64/9pc64
 nic=e1000
 args=
 unz=gunzip

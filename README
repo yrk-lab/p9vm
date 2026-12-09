@@ -6,11 +6,11 @@ instance, named on the boot line (sysname=name), and what is its
 own is in /cfg/name of the root, where Plan 9 looks for it anyway:
 
 	/cfg/name/vm	the host's side: memory, processors, the
-			vmsh port, the shares (assignments that sh
+			vmsh port, the host dirs (assignments that sh
 			and rc both read)
 	/cfg/name/termrc	the run: termrc runs it, as on any machine
 	/cfg/name/ns	the namespace for the run, added (newns -a)
-			once the shares are mounted
+			once the host dirs are mounted
 
 Nothing else in the root changes from run to run, so instances
 of one root boot side by side.  An instance runs once at a time.
@@ -19,56 +19,45 @@ of one root boot side by side.  An instance runs once at a time.
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
 	bin/new [-s sys] name [tag=dir...]
-		make instance name: dir is /n/host/tag in the
+		make instance name: dir is /mnt/host/tag in the
 		machine; the vmsh port is the next free one
 	bin/run name [script [var=value...]]
-		boot name, run script (a path in /n/host) with the
+		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's
 	bin/vmsh name [command]
 		rc in the running machine
 
-In the machine, /n/host/out is the host's work/name: the
+In the machine, /mnt/host/out is the host's work/name: the
 script's output (log) and status are there, and anything else
 the script leaves.  /tmp is a ramfs.  The machine turns itself
 off after the script, unless keep=1 is among the variables or
 there is no script; then vmsh name "echo reboot >'#c/reboot'".
 
 Both systems boot alike: the root comes over TCP from u9fs
-(fs=10.0.2.100, QEMU's guestfwd), which does not listen on the
-host.  The shares and out are QEMU virtio-9p devices, one per
-tag: QEMU serves the directory itself, with no network, about 9
-times faster to read than u9fs and 80 times to write.  The
-kernels in kern/ have the device, virtio9p(3), /dev/virtfs/tag,
-and new puts aux/9pu (9pu(4)), which mounts them, in /cfg/name;
-kern/README says where they come from.  What differs, the ISO, the kernel,
-the network device and the virtio-9p flags, is in lib/9front and
-lib/9legacy.
-
-An instance made before the virtio-9p shares boots the root's
-kernel, which lacks the device: make it again (bin/new), or copy
-lib/termrc and kern/sys/9pu to cfg/name and add to its vm, as new
-does, the kernel and v9p lines from lib/sys.
+(fs=10.0.2.100, QEMU's guestfwd), the host dirs and out from a
+second u9fs, port 565.  Neither listens on the host.  What
+differs, the ISO, the kernel and the network device, is in
+lib/9front and lib/9legacy.
 
 Example:
 
 	bin/setup
 	bin/new d3a d3=$home/draw3d src=$home/9front-git
-	echo 'bind /n/host/d3 /n/d3
-	bind /n/host/src /n/src' >>9front/cfg/d3a/ns
+	echo 'bind /mnt/host/d3 /n/d3
+	bind /mnt/host/src /n/src' >>9front/cfg/d3a/ns
 	bin/run d3a d3/ref/9front/check.rc
 
 Variables in vm (new writes them; edit to taste):
 
 	mem cpus	QEMU's -m and -smp (1G, 2)
 	kernel		in the root, or a host path (a kernel just
-			built; by default p9vm's, in kern)
+			built)
 	qemu		more arguments for QEMU (devices)
 	vmsh		host port of the machine's rc (17101 up)
 	nic		QEMU's network device
-	v9p		more for each virtio-9p-pci device
 	args		more for the boot line (plan9.ini variables)
-	share		tag=dir ..., or a single prepared /dir (Docker)
+	host		tag=dir ..., or a single prepared /dir (Docker)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
 
 The first four are written as mem=${mem:-1G}: run's environment
@@ -83,7 +72,10 @@ at once, instead of TCP's 75 s of retries.
 Docker: see Dockerfile.  An image is for one system (--build-arg
 sys=9front, or 9legacy) and has only its tools; the root is
 mounted from the host on /9 (an image FROM it may COPY one in).
-Its entry, bin/ci, runs instance ci, whose share is /vm as it is,
-/n/host in the machine: mount the tree on /vm/src and the output
-on /vm/out.  Under
+Its entry, bin/ci, runs instance ci, whose host dir is /vm as it is
+(a container has no mount namespaces to compose host dirs in): mount
+the tree on /vm/src and the output on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.
+
+CI: .github/workflows/ci.yml makes each root (the ISO cached) and
+runs test/hello.rc by bin/run and by the system's image.
