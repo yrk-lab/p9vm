@@ -19,16 +19,16 @@ of one root boot side by side.  An instance runs once at a time.
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
 	bin/new [-s sys] name [tag=dir...]
-		make instance name: dir is /n/host/tag in the
+		make instance name: dir is /mnt/host/tag in the
 		machine; the vmsh port is the next free one
 	bin/run name [script [var=value...]]
-		boot name, run script (a path in /n/host) with the
+		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's
 	bin/vmsh name [command]
 		rc in the running machine
 
-In the machine, /n/host/out is the host's work/name: the
+In the machine, /mnt/host/out is the host's work/name: the
 script's output (log) and status are there, and anything else
 the script leaves.  /tmp is a ramfs.  The machine turns itself
 off after the script, unless keep=1 is among the variables or
@@ -44,8 +44,8 @@ Example:
 
 	bin/setup
 	bin/new d3a d3=$home/draw3d src=$home/9front-git
-	echo 'bind /n/host/d3 /n/d3
-	bind /n/host/src /n/src' >>9front/cfg/d3a/ns
+	echo 'bind /mnt/host/d3 /n/d3
+	bind /mnt/host/src /n/src' >>9front/cfg/d3a/ns
 	bin/run d3a d3/ref/9front/check.rc
 
 Variables in vm (new writes them; edit to taste):

@@ -7,6 +7,6 @@
 export root=/9
 [ -d $root/cfg/ci ] || {
 	"$here/bin/new" ci /vm &&
-	echo 'bind /n/host/src /n/src' >>$root/cfg/ci/ns
+	echo 'bind /mnt/host/src /n/src' >>$root/cfg/ci/ns
 } || fatal "no root: mount one on $root"
 exec "$here/bin/run" ci "$@"
