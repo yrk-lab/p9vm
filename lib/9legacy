@@ -1,7 +1,9 @@
 # 9legacy: where setup gets the root (unz uncompresses it), and
-# how new boots an instance
+# how new boots an instance: the kernel has virtio9p(3), v9p is
+# more for QEMU's virtio-9p-pci
 url=http://9legacy.org/download/9legacy.iso.bz2
-kernel=amd64/9k10f.elf
+kernel='$here/kern/9legacy/9k10f.elf'
+v9p=
 nic=virtio-net-pci
 args='*nomp=1'
 unz=bunzip2

@@ -42,10 +42,11 @@ cpus=\${cpus:-2}
 kernel=\${kernel:-$kernel}
 qemu=\${qemu:-}
 nic=$nic
+v9p=$v9p
 args='$args'
 vmsh=$port
 fwd=
 share='$*'
 EOF
-cp "$here/lib/termrc" "$here/lib/ns" "$c/"
+cp "$here/lib/termrc" "$here/lib/ns" "$here/kern/$sys/9pu" "$c/"
 echo "$c: vmsh port $port"

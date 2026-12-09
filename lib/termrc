@@ -9,7 +9,23 @@
 if(! grep -s '^127\.0\.0\.1 ' /net/ipselftab)
 	ip/ipconfig loopback /dev/null 127.1
 ramfs
-srv -nc tcp!10.0.2.100!565 host /n/host
+
+# the shares: virtio-9p devices, each on /n/host/tag, or tag host
+# as /n/host itself
+bind -a '#h' /dev
+tags=`{ls -p /dev/virtfs}
+if(~ $tags host){
+	/cfg/$sysname/9pu host
+	mount -nc /srv/host /n/host
+}
+if not{
+	ramfs -m /n/host
+	for(t in $tags){
+		mkdir /n/host/$t
+		/cfg/$sysname/9pu $t
+		mount -nc /srv/$t /n/host/$t
+	}
+}
 aux/listen1 -t tcp!*!17019 /bin/rc &
 
 if(! ~ $"script ''){

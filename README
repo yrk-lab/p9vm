@@ -35,10 +35,20 @@ off after the script, unless keep=1 is among the variables or
 there is no script; then vmsh name "echo reboot >'#c/reboot'".
 
 Both systems boot alike: the root comes over TCP from u9fs
-(fs=10.0.2.100, QEMU's guestfwd), the shares and out from a
-second u9fs, port 565.  Neither listens on the host.  What
-differs, the ISO, the kernel and the network device, is in
-lib/9front and lib/9legacy.
+(fs=10.0.2.100, QEMU's guestfwd), which does not listen on the
+host.  The shares and out are QEMU virtio-9p devices, one per
+tag: QEMU serves the directory itself, with no network, about 9
+times faster to read than u9fs and 80 times to write.  The
+kernels in kern/ have the device, virtio9p(3), /dev/virtfs/tag,
+and new puts aux/9pu (9pu(4)), which mounts them, in /cfg/name;
+kern/README says where they come from.  What differs, the ISO, the kernel,
+the network device and the virtio-9p flags, is in lib/9front and
+lib/9legacy.
+
+An instance made before the virtio-9p shares boots the root's
+kernel, which lacks the device: make it again (bin/new), or copy
+lib/termrc and kern/sys/9pu to cfg/name and add to its vm, as new
+does, the kernel and v9p lines from lib/sys.
 
 Example:
 
@@ -52,10 +62,11 @@ Variables in vm (new writes them; edit to taste):
 
 	mem cpus	QEMU's -m and -smp (1G, 2)
 	kernel		in the root, or a host path (a kernel just
-			built)
+			built; by default p9vm's, in kern)
 	qemu		more arguments for QEMU (devices)
 	vmsh		host port of the machine's rc (17101 up)
 	nic		QEMU's network device
+	v9p		more for each virtio-9p-pci device
 	args		more for the boot line (plan9.ini variables)
 	share		tag=dir ..., or a single prepared /dir (Docker)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
@@ -72,7 +83,7 @@ at once, instead of TCP's 75 s of retries.
 Docker: see Dockerfile.  An image is for one system (--build-arg
 sys=9front, or 9legacy) and has only its tools; the root is
 mounted from the host on /9 (an image FROM it may COPY one in).
-Its entry, bin/ci, runs instance ci, whose share is /vm as it is
-(a container has no mount namespaces to compose shares in): mount
-the tree on /vm/src and the output on /vm/out.  Under
+Its entry, bin/ci, runs instance ci, whose share is /vm as it is,
+/n/host in the machine: mount the tree on /vm/src and the output
+on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.

@@ -1,0 +1,18 @@
+kern - p9vm's kernels and aux/9pu, built with virtio9p(3)
+
+The roots' own kernels lack the virtio-9p device the shares use,
+so p9vm carries kernels that have it, and 9pu(4) for each system,
+which new copies to /cfg/name/9pu:
+
+	9front/9pc64		yrk-lab/9front, branch virtio9p
+	9front/9pu		(amd64)
+	9legacy/9k10f.elf	9legacy's 9k (k10f) with devvirtio9p.c
+	9legacy/9pu		(amd64)
+
+The 9legacy device is the 4th edition one (yrk-lab/plan9f, branch
+9-virtio9p: legacy virtio PCI) made to build in 9k.
+
+Rebuilding: in a machine of the system, with the branch's
+sys/src on a share, mk 'CONF=pc64' in 9/pc64 (9front) or the k10f
+build in 9k (9legacy), and 6c 9pu.c; 6l -o 9pu 9pu.6 in cmd/aux.
+Copy the results here.
