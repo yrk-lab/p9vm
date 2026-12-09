@@ -46,6 +46,7 @@ tags=
 # as id 0 (a container) no user namespace is needed, or to be had.
 # auth is QEMU's host, which refuses bootrc's ask for secstore keys
 # at once: an address that does not answer waits out TCP's retries
+[ -x "$here/u9fs" ] || fatal "no $here/u9fs: setup u9fs"
 ns=
 [ "$(id -u)" = 0 ] || ns='unshare -r'
 fs=10.0.2.100

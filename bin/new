@@ -4,7 +4,7 @@
 #	termrc and ns.  sys is a file in lib, by default the first.
 #	Each dir is /mnt/host/tag in the machine; a single /dir is served
 #	as it is (Docker: README).  The vmsh port is one past the
-#	highest the instances here have (from 17101).
+#	highest the instances here have (from 17101), and free.
 set -euo pipefail
 . "$(dirname "$0")/../lib/fns"
 s=("$here"/lib/9*)
@@ -32,6 +32,10 @@ done
 shopt -s nullglob
 port=$(sed -n "s/^vmsh=//p" /dev/null "$here"/*/cfg/*/vm "$root"/cfg/*/vm | sort -n | tail -n 1)
 port=$((${port:-17100} + 1))
+# instances in other roots are not seen: skip ports in use
+while (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; do
+	port=$((port + 1))
+done
 
 mkdir -p "$c"
 cat >"$c/vm" <<EOF
