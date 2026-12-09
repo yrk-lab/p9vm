@@ -12,20 +12,31 @@
 # For CI, bake the root in (--build-arg sys=9front or 9legacy): each
 # container then has a root of its own, and its changes go with it.
 # Without /dev/kvm QEMU emulates (TCG): it works, slowly.
-FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends \
-		qemu-system-x86 ca-certificates curl git make gcc libc6-dev \
-		libarchive-tools bzip2 netcat-openbsd util-linux \
-	&& rm -rf /var/lib/apt/lists/*
+#
+# The build stage makes u9fs (and the root); the image, Alpine, keeps
+# QEMU, bash and what the scripts call (129 MB).
+FROM alpine:3.23 AS build
+RUN apk add --no-cache bash curl git make gcc musl-dev libarchive-tools bzip2
+WORKDIR /p9vm
+COPY bin bin
+ARG sys=
+# musl has no ruserok, which only u9fs's rhosts authentication calls
+RUN echo 'static int ruserok(const char *h, int s, const char *r, const char *l) { return -1; }' >/ruserok.h
+ENV u9fsflags="-include /ruserok.h"
+RUN bin/setup u9fs && mkdir -p 9front 9legacy \
+	&& if [ -n "$sys" ]; then bin/setup $sys && rm -rf dl; fi
+
+FROM alpine:3.23
+RUN apk add --no-cache qemu-system-x86_64 bash util-linux-misc coreutils netcat-openbsd
 WORKDIR /p9vm
 COPY README Dockerfile ./
 COPY bin bin
 COPY lib lib
 COPY test test
-ARG sys=
+COPY --from=build /p9vm/u9fs /p9vm/u9fs
+COPY --from=build /p9vm/9front 9front
+COPY --from=build /p9vm/9legacy 9legacy
 RUN mkdir -p /share/etc /share/out /share/src \
 	&& echo 'root:x:0:0::/:/bin/false' >/share/etc/passwd \
-	&& echo 'root:x:0:' >/share/etc/group \
-	&& bin/setup u9fs \
-	&& if [ -n "$sys" ]; then bin/setup $sys && rm -rf dl; fi
+	&& echo 'root:x:0:' >/share/etc/group
 ENTRYPOINT ["bin/ci"]

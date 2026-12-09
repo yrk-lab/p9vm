@@ -71,7 +71,7 @@ if [ ! -x "$here/u9fs" ]; then
 	git clone -q --depth=1 --filter=blob:none --sparse https://github.com/plan9foundation/plan9 "$s"
 	git -C "$s" sparse-checkout set sys/src/cmd/unix/u9fs
 	make -C "$s/sys/src/cmd/unix/u9fs" \
-		CFLAGS="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF" >/dev/null
+		CFLAGS="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF ${u9fsflags:-}" >/dev/null
 	cp "$s/sys/src/cmd/unix/u9fs/u9fs" "$here/u9fs"
 	rm -rf "$s"
 fi
