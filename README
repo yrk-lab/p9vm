@@ -57,6 +57,10 @@ Variables in vm (new writes them; edit to taste):
 	args		more for the boot line (plan9.ini variables)
 	share		tag=dir ..., or a single prepared dir (Docker)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
+	qemu		more arguments for QEMU (devices)
+
+mem, cpus, kernel and qemu in run's environment override vm's;
+kernel may be a host path (a kernel just built).
 
 QEMU takes KVM when it can (-accel kvm -accel tcg).
 
