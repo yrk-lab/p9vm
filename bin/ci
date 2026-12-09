@@ -1,7 +1,7 @@
 #!/bin/bash
 # ci script [var=value...]
 #	The container's entry: run script (a path in /vm) on
-#	instance ci of the root in /9, made the first time: its share
+#	instance ci of the root in /9, made the first time: its host dir
 #	is /vm, and /vm/src is /n/src.
 . "$(dirname "$0")/../lib/fns"
 export root=/9

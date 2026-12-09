@@ -6,11 +6,11 @@ instance, named on the boot line (sysname=name), and what is its
 own is in /cfg/name of the root, where Plan 9 looks for it anyway:
 
 	/cfg/name/vm	the host's side: memory, processors, the
-			vmsh port, the shares (assignments that sh
+			vmsh port, the host dirs (assignments that sh
 			and rc both read)
 	/cfg/name/termrc	the run: termrc runs it, as on any machine
 	/cfg/name/ns	the namespace for the run, added (newns -a)
-			once the shares are mounted
+			once the host dirs are mounted
 
 Nothing else in the root changes from run to run, so instances
 of one root boot side by side.  An instance runs once at a time.
@@ -35,7 +35,7 @@ off after the script, unless keep=1 is among the variables or
 there is no script; then vmsh name "echo reboot >'#c/reboot'".
 
 Both systems boot alike: the root comes over TCP from u9fs
-(fs=10.0.2.100, QEMU's guestfwd), the shares and out from a
+(fs=10.0.2.100, QEMU's guestfwd), the host dirs and out from a
 second u9fs, port 565.  Neither listens on the host.  What
 differs, the ISO, the kernel and the network device, is in
 lib/9front and lib/9legacy.
@@ -57,7 +57,7 @@ Variables in vm (new writes them; edit to taste):
 	vmsh		host port of the machine's rc (17101 up)
 	nic		QEMU's network device
 	args		more for the boot line (plan9.ini variables)
-	share		tag=dir ..., or a single prepared /dir (Docker)
+	host		tag=dir ..., or a single prepared /dir (Docker)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
 
 The first four are written as mem=${mem:-1G}: run's environment
@@ -72,7 +72,7 @@ at once, instead of TCP's 75 s of retries.
 Docker: see Dockerfile.  An image is for one system (--build-arg
 sys=9front, or 9legacy) and has only its tools; the root is
 mounted from the host on /9 (an image FROM it may COPY one in).
-Its entry, bin/ci, runs instance ci, whose share is /vm as it is
-(a container has no mount namespaces to compose shares in): mount
+Its entry, bin/ci, runs instance ci, whose host dir is /vm as it is
+(a container has no mount namespaces to compose host dirs in): mount
 the tree on /vm/src and the output on /vm/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.

@@ -1,6 +1,6 @@
 #!/bin/rc
 # hello.rc: p9vm's smoke test, run name p9/test/hello.rc greet=hello
-# with this tree as a share bound on /n/src.  Checks the instance's
+# with this tree as a host dir bound on /n/src.  Checks the instance's
 # name, a variable from the boot line, the ns, /tmp, and out.
 rfork e
 fail=()

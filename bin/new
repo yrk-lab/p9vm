@@ -25,7 +25,7 @@ c=$root/cfg/$name
 for s; do
 	d=${s#*=}
 	[[ $s =~ ^[a-z][a-z0-9]*=/ && ${s%%=*} != out ]] || [[ $# = 1 && $s == /* ]] ||
-		fatal "bad share $s: tag=/dir (not out), or a single /dir"
+		fatal "bad host dir $s: tag=/dir (not out), or a single /dir"
 	[ -d "$d" ] || fatal "no directory $d"
 done
 
@@ -45,7 +45,7 @@ nic=$nic
 args='$args'
 vmsh=$port
 fwd=
-share='$*'
+host='$*'
 EOF
 cp "$here/lib/termrc" "$here/lib/ns" "$c/"
 echo "$c: vmsh port $port"

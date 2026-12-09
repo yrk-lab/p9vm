@@ -21,9 +21,9 @@ flock -n 9 || fatal "$name is running"
 . "$c/vm"
 [[ $kernel == /* ]] || kernel=$root/$kernel
 
-# out is /n/host/out: work/name, or the prepared share's own
+# out is /n/host/out: work/name, or the prepared host dir's own
 out=$here/work/$name
-[[ $share == /* ]] && out=$share/out
+[[ $host == /* ]] && out=$host/out
 mkdir -p "$out/.fs"
 rm -f "$out/log" "$out/status" "$out/console"
 
@@ -34,7 +34,7 @@ ns=
 [ "$(id -u)" = 0 ] || ns='unshare -r'
 fs=10.0.2.100
 net="user,id=n0,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
-net="$net,guestfwd=tcp:$fs:565-cmd:${ns:+$ns -m} $here/lib/u9share $c/vm $out"
+net="$net,guestfwd=tcp:$fs:565-cmd:${ns:+$ns -m} $here/lib/u9host $c/vm $out"
 net="$net,hostfwd=tcp:127.0.0.1:$vmsh-:17019${fwd:+,$fwd}"
 timeout "${timeout:-3600}" qemu-system-x86_64 -accel kvm -accel tcg -cpu max \
 	-m "$mem" -smp "$cpus" -nographic -no-reboot -kernel "$kernel" $qemu \

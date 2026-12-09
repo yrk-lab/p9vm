@@ -1,5 +1,5 @@
 # p9vm in a container, for one system, sys (a file in lib): one
-# instance, ci, of the root in /9, whose share is /vm as it is.
+# instance, ci, of the root in /9, whose host dir is /vm as it is.
 # Mount a tree on /vm/src (/n/src in the machine) and a
 # directory for the output on /vm/out.
 #
@@ -33,7 +33,7 @@ RUN test -n "$sys" \
 	&& apk add --no-cache qemu-system-x86_64 bash util-linux-misc coreutils netcat-openbsd
 WORKDIR /p9vm
 COPY bin/ci bin/new bin/run bin/vmsh bin/
-COPY lib/fns lib/ns lib/termrc lib/u9share lib/$sys lib/
+COPY lib/fns lib/ns lib/termrc lib/u9host lib/$sys lib/
 COPY test test
 COPY --from=build /p9vm/u9fs u9fs
 RUN mkdir -p /9 /vm/etc /vm/out /vm/src \

@@ -1,6 +1,6 @@
 #!/bin/rc
 # /cfg/$sysname/termrc (from p9vm's lib/termrc): termrc runs it,
-# after cs, on this machine only.  Mount the shares on /n/host,
+# after cs, on this machine only.  Mount the host dirs on /n/host,
 # add /cfg/$sysname/ns, run $script (a path in /n/host, from the
 # boot line) with its output in /n/host/out, and turn off, unless
 # keep=1 or there is no script.  rc listens on 17019 for vmsh.
