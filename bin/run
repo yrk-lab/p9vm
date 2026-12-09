@@ -32,7 +32,7 @@ rm -f "$out/log" "$out/status" "$out/console"
 # in the machine, in this order; hosttags names them for termrc.  A
 # single /dir is #9/0, all of /mnt/host
 d=($host out="$out")
-[[ $host == /* ]] && d=("=$host")
+[[ $host == /* ]] && d=("host=$host")
 dev=
 n=0
 for t in "${d[@]}"; do
