@@ -1,7 +1,7 @@
 kern - kernels p9vm boots instead of the root's
 
 9front/9pc64	9front with virtio9p(3) (#9), which the host dirs
-		need: yrk-lab/9front, branch virtio9p, a port of
+		need: yrk-lab/9front, branch devvirtio9p, a port of
 		9legacy's devvirtio9p.c.  9legacy's own kernels
 		already have the device.
 
