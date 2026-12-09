@@ -1,0 +1,28 @@
+#!/bin/bash
+# u9share vm out
+#	Serve an instance's shares, and out on tag out, by u9fs on
+#	standard input and output: QEMU's guestfwd runs it for each
+#	connection to 10.0.2.100!565.  u9fs chroots to what it serves
+#	and looks users up there, so the shares are bound, in a mount
+#	namespace of this process (unshare -rm), on a tmpfs over
+#	out/.fs that has an etc/passwd.  A share with no tag is a
+#	prepared directory (passwd, tags, out) and is served as it is.
+here=$(cd "$(dirname "$0")/.." && pwd)
+share=
+. "$1"
+out=$2
+u=$(id -un)
+if [[ $share != *=* ]] && [ -n "$share" ]; then
+	exec "$here/u9fs" -a none -u "$u" -l "$out/.u9share.log" "$share"
+fi
+f=$out/.fs
+mount -t tmpfs fs "$f" || exit 1
+mkdir "$f/etc" "$f/out"
+echo "$u:x:$(id -u):$(id -g)::/:/bin/false" >"$f/etc/passwd"
+echo "$(id -gn):x:$(id -g):" >"$f/etc/group"
+for s in $share; do
+	mkdir "$f/${s%%=*}"
+	mount --bind "${s#*=}" "$f/${s%%=*}" || exit 1
+done
+mount --bind "$out" "$f/out" || exit 1
+exec "$here/u9fs" -a none -u "$u" -l "$out/.u9share.log" "$f"

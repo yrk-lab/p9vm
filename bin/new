@@ -1,0 +1,70 @@
+#!/bin/bash
+# new [-s 9legacy] name [tag=dir...]
+#	Make instance name in the root: cfg/name/vm, termrc and ns.
+#	Each dir is /n/share/tag in the machine; a single /dir with no
+#	tag is served as it is (Docker: README).  The vmsh port is one
+#	past the highest the instances here have (from 17101).
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+sys=9front
+if [ "${1:-}" = -s ]; then sys=$2; shift 2; fi
+[ $# -ge 1 ] || { echo "usage: new [-s 9legacy] name [tag=dir...]" >&2; exit 2; }
+name=$1; shift
+root=${root:-$here/$sys}
+c=$root/cfg/$name
+
+fatal() { echo "new: $*" >&2; exit 1; }
+[ -d "$root/rc" ] || fatal "no root $root: run setup $sys"
+# a sysname: not an address, no punctuation (cs takes it as is)
+[[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad name $name: a letter, then letters and digits"
+[ -e "$c" ] && fatal "$c exists"
+
+share=
+if [ $# = 1 ] && [[ $1 == /* ]]; then
+	# a prepared share (Docker's /share): served as it is
+	[ -f "$1/etc/passwd" ] && [ -d "$1/out" ] || fatal "$1 needs etc/passwd and out"
+	share=$1
+	shift
+fi
+for s in "$@"; do
+	[[ $s =~ ^[a-z][a-z0-9]*=/ ]] || fatal "bad share $s: tag=/absolute/dir, or one prepared /dir"
+	[ -d "${s#*=}" ] || fatal "no directory ${s#*=}"
+	[ "${s%%=*}" = out ] && fatal "tag out is the instance's own"
+	share="$share${share:+ }$s"
+done
+
+port=17100
+for v in "$here"/*/cfg/*/vm "$root"/cfg/*/vm; do
+	[ -f "$v" ] || continue
+	p=$(sed -n 's/^vmsh=//p' "$v")
+	[ "${p:-0}" -gt $port ] && port=$p
+done
+port=$((port + 1))
+
+case $sys in
+9front)
+	kernel=amd64/9pc64 boot=tcp nic=e1000 args=
+	;;
+9legacy)
+	kernel=amd64/9k10f.elf boot=virtio9p nic=virtio-net-pci args='*nomp=1'
+	;;
+*)
+	fatal "no system $sys"
+esac
+
+mkdir -p "$c"
+cat >"$c/vm" <<EOF
+# instance $name: the host's side (bin/run); sh and rc read it
+mem=1G
+cpus=2
+vmsh=$port
+kernel=$kernel
+boot=$boot
+nic=$nic
+args='$args'
+share='$share'
+fwd=''
+EOF
+cp "$here/lib/termrc" "$c/termrc"
+cp "$here/lib/ns" "$c/ns"
+echo "$c: vmsh port $port"

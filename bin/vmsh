@@ -1,0 +1,19 @@
+#!/bin/bash
+# vmsh name [command...]
+#	rc in running instance name, through its vmsh port (this
+#	machine only): with arguments, runs them as one rc command
+#	line; without, rc reads standard input (no prompt).
+here=$(cd "$(dirname "$0")/.." && pwd)
+[ $# -ge 1 ] || { echo "usage: vmsh name [command...]" >&2; exit 2; }
+name=$1; shift
+v=
+for r in ${root:-"$here/9front" "$here/9legacy"}; do
+	[ -f "$r/cfg/$name/vm" ] && v=$r/cfg/$name/vm
+done
+[ -n "$v" ] || { echo "vmsh: no instance $name" >&2; exit 1; }
+vmsh=$(sed -n 's/^vmsh=//p' "$v")
+if [ $# -gt 0 ]; then
+	printf '%s\n' "$*" | nc -N 127.0.0.1 "$vmsh"
+else
+	nc -N 127.0.0.1 "$vmsh"
+fi

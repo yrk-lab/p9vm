@@ -1,0 +1,79 @@
+#!/bin/bash
+# run name [script [var=value...]]
+#	Boot instance name (cfg/name in a root here, or in $root) under
+#	QEMU, sysname=name, and run script, a path in /n/share, with
+#	the variables on the boot line: they are its environment.  Its
+#	output is work/name/log (printed), the console work/name/console,
+#	QEMU's monitor work/name/mon.  The exit status is the script's.
+#	timeout (seconds, default 3600) ends a run that hangs.
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+[ $# -ge 1 ] || { echo "usage: run name [script [var=value...]]" >&2; exit 2; }
+name=$1; shift
+script=${1:-}; [ $# -gt 0 ] && shift
+
+fatal() { echo "run: $*" >&2; exit 1; }
+if [ -z "${root:-}" ]; then
+	for r in "$here/9front" "$here/9legacy"; do
+		[ -f "$r/cfg/$name/vm" ] && root=$r
+	done
+fi
+c=${root:-}/cfg/$name
+[ -f "$c/vm" ] || fatal "no instance $name: new $name"
+
+# one run of an instance at a time: the lock goes with the process
+exec 9<"$c/vm"
+flock -n 9 || fatal "$name is running"
+
+mem=1G cpus=2 kernel=amd64/9pc64 boot=tcp nic=e1000 args= share= fwd= vmsh=
+. "$c/vm"
+
+# out is /n/share/out: work/name, or the prepared share's own
+if [ -n "$share" ] && [[ $share != *=* ]]; then
+	out=$share/out
+else
+	out=$here/work/$name
+fi
+mkdir -p "$out/.fs"
+rm -f "$out/log" "$out/status" "$out/console"
+
+# as id 0 (a container) no user namespace is needed, or to be had
+ns=
+[ "$(id -u)" = 0 ] || ns="unshare -r"
+fs=10.0.2.100
+net="user,id=n0,guestfwd=tcp:$fs:565-cmd:${ns:+$ns -m }$here/lib/u9share $c/vm $out"
+[ -n "$vmsh" ] && net="$net,hostfwd=tcp:127.0.0.1:$vmsh-:17019"
+[ -n "$fwd" ] && net="$net,$fwd"
+dev=()
+case $boot in
+tcp)
+	net="$net,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
+	# bootrc asks $secstore, else $auth, for keys: an address with no
+	# route yet fails at once, not after TCP's retries (75 s)
+	bootargs="nobootprompt=tcp fs=$fs auth=$fs secstore=127.1"
+	;;
+virtio9p)
+	dev=(-fsdev "local,id=root,path=$root,security_model=none"
+		-device virtio-9p-pci,disable-legacy=on,fsdev=root,mount_tag=root)
+	bootargs=nobootprompt=virtio9p
+	;;
+*)
+	fatal "boot $boot: tcp or virtio9p"
+esac
+
+timeout "${timeout:-3600}" qemu-system-x86_64 -accel kvm -accel tcg -cpu max \
+	-m "$mem" -smp "$cpus" -nographic -no-reboot \
+	-kernel "$root/$kernel" \
+	-append "$bootargs console=0 b115200 user=glenda sysname=$name script=$script $args $*" \
+	"${dev[@]}" -netdev "$net" -device "$nic,netdev=n0" \
+	-monitor "unix:$out/mon,server=on,wait=off" \
+	>"$out/console" 2>&1
+q=$?
+
+[ -f "$out/log" ] && cat "$out/log"
+if [ -n "$script" ] && [ ! -f "$out/status" ]; then
+	tail -20 "$out/console" >&2
+	fatal "no status (qemu $q): console in $out/console"
+fi
+st=$(cat "$out/status" 2>/dev/null)
+[ -z "$st" ] || { echo "run: $name: $st" >&2; exit 1; }
