@@ -1,15 +1,17 @@
-# p9vm in a container, for CI: one instance, ci, whose share is
-# /share as it is.  Mount a tree on /share/src (/n/src in the
-# machine) and a directory for the output on /share/out:
+# p9vm in a container: one instance, ci, whose share is /share as
+# it is.  Mount a tree on /share/src (/n/src in the machine) and a
+# directory for the output on /share/out.
 #
-#	docker build -t p9vm .		(--build-arg sys=9legacy)
-#	docker run --rm --device /dev/kvm \
-#		-v $PWD:/share/src -v $PWD/out:/share/out \
-#		p9vm ci src/test.rc var=value
+# The root is mounted from the host (made there by bin/setup), so
+# the image is the tools alone and nothing is downloaded twice:
 #
-# Without /dev/kvm QEMU emulates (TCG): it works, slowly.  Each
-# container has its own root and network, so containers run side
-# by side; the root's changes go with the container.
+#	docker build -t p9vm .
+#	docker run --rm --device /dev/kvm -v $PWD/9front:/p9vm/9front \
+#		-v $tree:/share/src -v $out:/share/out p9vm ci src/test.rc
+#
+# For CI, bake the root in (--build-arg sys=9front or 9legacy): each
+# container then has a root of its own, and its changes go with it.
+# Without /dev/kvm QEMU emulates (TCG): it works, slowly.
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
 		qemu-system-x86 ca-certificates curl git make gcc libc6-dev \
@@ -20,11 +22,10 @@ COPY README Dockerfile ./
 COPY bin bin
 COPY lib lib
 COPY test test
-ARG sys=9front
-RUN bin/setup $sys && rm -rf dl \
-	&& mkdir -p /share/etc /share/out /share/src \
+ARG sys=
+RUN mkdir -p /share/etc /share/out /share/src \
 	&& echo 'root:x:0:0::/:/bin/false' >/share/etc/passwd \
 	&& echo 'root:x:0:' >/share/etc/group \
-	&& bin/new -s $sys ci /share \
-	&& echo 'bind /n/share/src /n/src' >>$sys/cfg/ci/ns
-ENTRYPOINT ["bin/run"]
+	&& bin/setup u9fs \
+	&& if [ -n "$sys" ]; then bin/setup $sys && rm -rf dl; fi
+ENTRYPOINT ["bin/ci"]

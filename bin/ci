@@ -1,0 +1,15 @@
+#!/bin/bash
+# ci script [var=value...]
+#	The container's entry: run script (a path in /share) on
+#	instance ci of the root here (9front or 9legacy), made the
+#	first time: its share is /share, and /share/src is /n/src.
+here=$(cd "$(dirname "$0")/.." && pwd)
+for sys in 9front 9legacy; do
+	[ -d "$here/$sys/rc" ] && break
+done
+[ -d "$here/$sys/rc" ] || { echo "ci: no root: mount one on $here/9front or bake it in" >&2; exit 1; }
+if [ ! -d "$here/$sys/cfg/ci" ]; then
+	"$here/bin/new" -s $sys ci /share || exit 1
+	echo 'bind /n/share/src /n/src' >>"$here/$sys/cfg/ci/ns"
+fi
+exec "$here/bin/run" ci "$@"

@@ -1,7 +1,7 @@
 #!/bin/rc
-# hello.rc: p9vm's smoke test.  run name p9/test/hello.rc greet=word
-# with p9=this tree as a share: checks the instance's name, a
-# variable from the boot line, the ns, /tmp, and out.
+# hello.rc: p9vm's smoke test, run name p9/test/hello.rc greet=hello
+# with this tree as a share bound on /n/src.  Checks the instance's
+# name, a variable from the boot line, the ns, /tmp, and out.
 rfork e
 fail=()
 fn check {
@@ -14,7 +14,7 @@ fn check {
 }
 check sysname `{cat /dev/sysname} $sysname
 check variable $greet hello
-check ns `{test -d /n/p9/test && echo yes} yes
+check ns `{test -d /n/src/test && echo yes} yes
 echo $sysname >/tmp/hello.$sysname
 check tmp `{test -e /usr/$user/tmp/hello.$sysname || echo own} own
 echo $sysname >/n/share/out/hello

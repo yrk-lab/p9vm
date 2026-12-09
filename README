@@ -60,6 +60,13 @@ Variables in vm (new writes them; edit to taste):
 
 QEMU takes KVM when it can (-accel kvm -accel tcg).
 
-Docker: see Dockerfile.  In a container there are no mount
-namespaces to compose shares in, so the image's instance serves
-/share as it is: mount volumes on /share/tag and /share/out.
+A boot to the script takes about 15 s.  9front's bootrc asks
+secstore at $auth for keys; run sets secstore=127.1, which has no
+route yet and fails at once, instead of TCP's 75 s of retries.
+
+Docker: see Dockerfile.  The image is the tools; the root is
+mounted from the host, or baked in for CI.  Its entry, bin/ci,
+runs instance ci, whose share is /share as it is (a container has
+no mount namespaces to compose shares in): mount the tree on
+/share/src and the output on /share/out.  Under emulation (no
+/dev/kvm) the smoke test took as long as with KVM.
