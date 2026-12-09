@@ -1,14 +1,16 @@
 #!/bin/bash
-# new [-s 9legacy] name [tag=dir... | /dir]
-#	Make instance name in the root: cfg/name/vm, termrc and ns.
+# new [-s sys] name [tag=dir... | /dir]
+#	Make instance name in the root, here/sys or $root: cfg/name/vm,
+#	termrc and ns.  sys is a file in lib, by default the first.
 #	Each dir is /n/share/tag in the machine; a single /dir is served
 #	as it is (Docker: README).  The vmsh port is one past the
 #	highest the instances here have (from 17101).
 set -euo pipefail
 . "$(dirname "$0")/../lib/fns"
-sys=9front
+s=("$here"/lib/9*)
+sys=${s##*/}
 [ "${1:-}" = -s ] && { sys=$2; shift 2; }
-[ $# -ge 1 ] || usage '[-s 9legacy] name [tag=dir... | /dir]'
+[ $# -ge 1 ] || usage '[-s sys] name [tag=dir... | /dir]'
 name=$1
 shift
 [ -f "$here/lib/$sys" ] || fatal "no system $sys"

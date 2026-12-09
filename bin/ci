@@ -1,15 +1,12 @@
 #!/bin/bash
 # ci script [var=value...]
 #	The container's entry: run script (a path in /share) on
-#	instance ci of the root here (9front or 9legacy), made the
-#	first time: its share is /share, and /share/src is /n/src.
+#	instance ci of the root in /9, made the first time: its share
+#	is /share, and /share/src is /n/src.
 . "$(dirname "$0")/../lib/fns"
-for sys in 9front 9legacy; do
-	[ -d "$here/$sys/rc" ] && break
-done
-c=$here/$sys/cfg/ci
-[ -d "$c" ] || {
-	"$here/bin/new" -s $sys ci /share &&
-	echo 'bind /n/share/src /n/src' >>"$c/ns"
-} || fatal "no root: mount one on $here/9front, or bake it in"
+export root=/9
+[ -d $root/cfg/ci ] || {
+	"$here/bin/new" ci /share &&
+	echo 'bind /n/share/src /n/src' >>$root/cfg/ci/ns
+} || fatal "no root: mount one on $root"
 exec "$here/bin/run" ci "$@"

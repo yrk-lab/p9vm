@@ -18,7 +18,7 @@ of one root boot side by side.  An instance runs once at a time.
 	bin/setup [9front|9legacy]
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
-	bin/new [-s 9legacy] name [tag=dir...]
+	bin/new [-s sys] name [tag=dir...]
 		make instance name: dir is /n/share/tag in the
 		machine; the vmsh port is the next free one
 	bin/run name [script [var=value...]]
@@ -69,9 +69,10 @@ A boot to the script takes 10 to 15 s.  bootrc asks $auth for
 secstore keys; run sets auth=10.0.2.2, QEMU's host, which refuses
 at once, instead of TCP's 75 s of retries.
 
-Docker: see Dockerfile.  The image is the tools; the root is
-mounted from the host (an image FROM it may COPY one in).  Its
-entry, bin/ci, runs instance ci, whose share is /share as it is
+Docker: see Dockerfile.  An image is for one system (--build-arg
+sys=9front, or 9legacy) and has only its tools; the root is
+mounted from the host on /9 (an image FROM it may COPY one in).
+Its entry, bin/ci, runs instance ci, whose share is /share as it is
 (a container has no mount namespaces to compose shares in): mount
 the tree on /share/src and the output on /share/out.  Under
 emulation (no /dev/kvm) the smoke test took as long as with KVM.
