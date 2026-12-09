@@ -1,79 +1,50 @@
 #!/bin/bash
 # setup [9front|9legacy|u9fs]
-#	Make the root run boots, here/9front or here/9legacy, from the
-#	release's ISO (iso=file, or downloaded into dl/), and u9fs.
-#	9front's root is served by u9fs, which keeps the files' modes:
-#	the ISO is read with bsdtar, or loop-mounted (sudo).  rel picks
-#	the 9front release (default 11952).  u9fs: only u9fs;
-#	u9fsflags adds to its CFLAGS.
+#	Make the root here/9front or here/9legacy (or $root) from the
+#	ISO (iso=file, or fetched into dl/ once; lib/9front says from
+#	where, rel picks 9front's release), and u9fs.  The ISO is
+#	loop-mounted (sudo): that keeps the modes u9fs serves, which
+#	the extractors lose or cannot read.  setup u9fs makes only
+#	u9fs; u9fsflags adds to its CFLAGS.
 set -euo pipefail
-here=$(cd "$(dirname "$0")/.." && pwd)
+. "$(dirname "$0")/../lib/fns"
 sys=${1:-9front}
-root=$here/$sys
-dl=$here/dl
-mkdir -p "$dl"
-
-fatal() { echo "setup: $*" >&2; exit 1; }
-
-# extract iso dir: with the modes
-extract()
-{
-	if command -v bsdtar >/dev/null; then
-		bsdtar -xf "$1" -C "$2"
-	else
-		m=$(mktemp -d)
-		sudo mount -o loop,ro "$1" "$m"
-		cp -a "$m/." "$2/"
-		sudo umount "$m"
-		rmdir "$m"
-	fi
-	chmod -R u+w "$2"
-}
-
-case $sys in
-9front)
-	rel=${rel:-11952}
-	if [ -z "${iso:-}" ]; then
-		iso=$dl/9front-$rel.amd64.iso
-		[ -f "$iso" ] || { curl -fL "https://9front.org/iso/9front-$rel.amd64.iso.gz" | gunzip >"$iso.tmp" && mv "$iso.tmp" "$iso"; }
-	fi
-	;;
-9legacy)
-	if [ -z "${iso:-}" ]; then
-		iso=$dl/9legacy.iso
-		[ -f "$iso" ] || { curl -fL http://9legacy.org/download/9legacy.iso.bz2 | bunzip2 >"$iso.tmp" && mv "$iso.tmp" "$iso"; }
-	fi
-	;;
-u9fs)
-	;;
-*)
-	fatal "no system $sys: 9front or 9legacy"
-esac
-
-if [ $sys != u9fs ] && [ ! -d "$root/rc" ]; then
-	mkdir -p "$root"
-	extract "$iso" "$root"
-	mkdir -p "$root/cfg"
-fi
-
-# u9fs serves 9front's root chrooted, as id 0 (in a user namespace,
-# or a container's root), and looks users up in the tree's passwd
-if [ $sys = 9front ]; then
-	mkdir -p "$root/etc"
-	touch "$root/etc/passwd" "$root/etc/group"
-	for u in $(id -un) root; do
-		grep -q "^$u:x:0:" "$root/etc/passwd" || echo "$u:x:0:0::/:/bin/false" >>"$root/etc/passwd"
-		grep -q "^$u:x:0:" "$root/etc/group" || echo "$u:x:0:" >>"$root/etc/group"
-	done
-fi
 
 if [ ! -x "$here/u9fs" ]; then
 	s=$(mktemp -d)
 	git clone -q --depth=1 --filter=blob:none --sparse https://github.com/plan9foundation/plan9 "$s"
 	git -C "$s" sparse-checkout set sys/src/cmd/unix/u9fs
-	make -C "$s/sys/src/cmd/unix/u9fs" \
-		CFLAGS="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF ${u9fsflags:-}" >/dev/null
+	make -C "$s/sys/src/cmd/unix/u9fs" >/dev/null \
+		CFLAGS="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF ${u9fsflags:-}"
 	cp "$s/sys/src/cmd/unix/u9fs/u9fs" "$here/u9fs"
 	rm -rf "$s"
 fi
-echo "$sys root: $root"
+[ $sys = u9fs ] && exit
+
+[ -f "$here/lib/$sys" ] || fatal "no system $sys"
+. "$here/lib/$sys"
+root=${root:-$here/$sys}
+if [ ! -d "$root/rc" ]; then
+	iso=${iso:-$here/dl/$sys.iso}
+	if [ ! -f "$iso" ]; then
+		mkdir -p "$here/dl"
+		curl -fL "$url" | $unz >"$iso.tmp"
+		mv "$iso.tmp" "$iso"
+	fi
+	m=$(mktemp -d)
+	sudo mount -o loop,ro "$iso" "$m"
+	mkdir -p "$root"
+	cp -a "$m/." "$root/"
+	sudo umount "$m"
+	rmdir "$m"
+	chmod -R u+w "$root"
+fi
+
+# u9fs serves the root chrooted, as id 0 (in a user namespace, or a
+# container's root), and looks users up in its etc/passwd
+mkdir -p "$root/etc" "$root/cfg"
+for u in $(id -un) root; do
+	grep -qs "^$u:" "$root/etc/passwd" || echo "$u:x:0:0::/:/bin/false" >>"$root/etc/passwd"
+	grep -qs "^$u:" "$root/etc/group" || echo "$u:x:0:" >>"$root/etc/group"
+done
+echo "$root"

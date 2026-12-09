@@ -16,8 +16,8 @@ Nothing else in the root changes from run to run, so instances
 of one root boot side by side.  An instance runs once at a time.
 
 	bin/setup [9front|9legacy]
-		make the root (9front/ or 9legacy/ here) from the
-		release's ISO, and u9fs
+		make the root (9front/ or 9legacy/ here, or $root)
+		from the release's ISO, and u9fs
 	bin/new [-s 9legacy] name [tag=dir...]
 		make instance name: dir is /n/share/tag in the
 		machine; the vmsh port is the next free one
@@ -34,10 +34,11 @@ the script leaves.  /tmp is a ramfs.  The machine turns itself
 off after the script, unless keep=1 is among the variables or
 there is no script; then vmsh name "echo reboot >'#c/reboot'".
 
-The roots boot differently, the same for an instance: 9front's
-root comes over TCP from u9fs (fs=10.0.2.100, QEMU's guestfwd),
-9legacy's by virtio9p.  The shares and out come from a second
-u9fs, port 565, for both.  Neither listens on the host.
+Both systems boot alike: the root comes over TCP from u9fs
+(fs=10.0.2.100, QEMU's guestfwd), the shares and out from a
+second u9fs, port 565.  Neither listens on the host.  What
+differs, the ISO, the kernel and the network device, is in
+lib/9front and lib/9legacy.
 
 Example:
 
@@ -50,27 +51,27 @@ Example:
 Variables in vm (new writes them; edit to taste):
 
 	mem cpus	QEMU's -m and -smp (1G, 2)
+	kernel		in the root, or a host path (a kernel just
+			built)
+	qemu		more arguments for QEMU (devices)
 	vmsh		host port of the machine's rc (17101 up)
-	kernel		in the root (amd64/9pc64, amd64/9k10f.elf)
-	boot		tcp or virtio9p
 	nic		QEMU's network device
 	args		more for the boot line (plan9.ini variables)
-	share		tag=dir ..., or a single prepared dir (Docker)
+	share		tag=dir ..., or a single prepared /dir (Docker)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
-	qemu		more arguments for QEMU (devices)
 
-mem, cpus, kernel and qemu in run's environment override vm's;
-kernel may be a host path (a kernel just built).
+The first four are written as mem=${mem:-1G}: run's environment
+wins.
 
 QEMU takes KVM when it can (-accel kvm -accel tcg).
 
-A boot to the script takes about 15 s.  9front's bootrc asks
-secstore at $auth for keys; run sets secstore=127.1, which has no
-route yet and fails at once, instead of TCP's 75 s of retries.
+A boot to the script takes 10 to 15 s.  bootrc asks $auth for
+secstore keys; run sets auth=10.0.2.2, QEMU's host, which refuses
+at once, instead of TCP's 75 s of retries.
 
 Docker: see Dockerfile.  The image is the tools; the root is
-mounted from the host, or baked in for CI.  Its entry, bin/ci,
-runs instance ci, whose share is /share as it is (a container has
-no mount namespaces to compose shares in): mount the tree on
-/share/src and the output on /share/out.  Under emulation (no
-/dev/kvm) the smoke test took as long as with KVM.
+mounted from the host (an image FROM it may COPY one in).  Its
+entry, bin/ci, runs instance ci, whose share is /share as it is
+(a container has no mount namespaces to compose shares in): mount
+the tree on /share/src and the output on /share/out.  Under
+emulation (no /dev/kvm) the smoke test took as long as with KVM.

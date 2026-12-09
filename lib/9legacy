@@ -1,0 +1,7 @@
+# 9legacy: where setup gets the root (unz uncompresses it), and
+# how new boots an instance
+url=http://9legacy.org/download/9legacy.iso.bz2
+kernel=amd64/9k10f.elf
+nic=virtio-net-pci
+args='*nomp=1'
+unz=bunzip2

@@ -1,0 +1,7 @@
+# 9front: where setup gets the root (unz uncompresses it), and
+# how new boots an instance
+url=https://9front.org/iso/9front-${rel:-11952}.amd64.iso.gz
+kernel=amd64/9pc64
+nic=e1000
+args=
+unz=gunzip

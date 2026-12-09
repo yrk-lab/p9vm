@@ -1,0 +1,16 @@
+# lib/fns: sourced by the scripts in bin.  here is p9vm's directory.
+here=$(cd "$(dirname "$0")/.." && pwd)
+
+fatal() { echo "${0##*/}: $*" >&2; exit 1; }
+usage() { echo "usage: ${0##*/} $*" >&2; exit 2; }
+
+# inst name: the instance's root (in $root, or a root here) and its
+# directory c
+inst()
+{
+	local r
+	for r in ${root:-$here/9front $here/9legacy}; do
+		[ -f "$r/cfg/$1/vm" ] && { root=$r c=$r/cfg/$1; return; }
+	done
+	fatal "no instance $1"
+}

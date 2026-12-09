@@ -5,15 +5,9 @@
 # boot line) with its output in /n/share/out, and turn off, unless
 # keep=1 or there is no script.  rc listens on 17019 for vmsh.
 
-# 9legacy's termrc starts IP after this; 9front's diskless boot has
-# no loopback
-if(! test -e /net/ipifc/0/ctl){
-	bind -a '#l0' /net
-	ip/ipconfig
-}
+# a diskless boot has no loopback
 if(! grep -s '^127\.0\.0\.1 ' /net/ipselftab)
 	ip/ipconfig loopback /dev/null 127.1
-
 ramfs
 srv -nc tcp!10.0.2.100!565 share /n/share
 aux/listen1 -t tcp!*!17019 /bin/rc &
