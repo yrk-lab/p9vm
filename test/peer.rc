@@ -1,0 +1,26 @@
+#!/bin/rc
+# peer.rc: p9vm's network test.  Run by one container with
+# peer=name.network, another container on that Docker network
+# running a machine (no script), and peeraddr=its address.  Runs
+# cat /dev/sysname in the peer by its rc on 17019, dialed by name
+# and by address.
+rfork e
+fail=()
+want=`{echo $peer | sed 's/\..*//'}
+for(a in $peer $peeraddr){
+	# trampoline ends when its input does: the dial (dns) and the
+	# answer need time.  The peer may still be booting: 10 tries
+	got=()
+	for(i in 1 2 3 4 5 6 7 8 9 10)
+		if(! ~ $"got $want)
+			got=`{{echo 'cat /dev/sysname; exit'; sleep 5} | aux/trampoline tcp!$a!17019 >[2]/dev/null}
+	if(~ $"got $want)
+		echo $a: ok
+	if not{
+		echo $a: got $"got, want $want
+		fail=($fail $a)
+	}
+}
+if(! ~ $#fail 0)
+	exit $"fail
+exit ''

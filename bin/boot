@@ -1,0 +1,57 @@
+#!/bin/bash
+# boot [var=value...]
+#	Boot a machine under QEMU from the environment and run $script
+#	in it; called by run (an instance) and by machine (a container).
+#	root, a Plan 9 root, comes from u9fs, or from fs, the address of
+#	a file server; name is the sysname; host (tag=dir ...) and out
+#	are virtio-9p devices, /mnt/host/tag and /mnt/host/out in the
+#	machine; kernel (in the root, or a host path), mem, cpus, nic,
+#	args (plan9.ini variables) and qemu (more for QEMU) are as in an
+#	instance's vm; fwd is more for -netdev (hostfwd=...).  The
+#	variables given go on the boot line.  out gets the script's log
+#	(printed) and status, the console and QEMU's monitor, mon; the
+#	exit status is the script's.  timeout (seconds, default 3600)
+#	ends a run that hangs.
+set -uo pipefail
+. "$(dirname "$0")/../lib/fns"
+[[ $kernel == /* ]] || kernel=$root/$kernel
+mkdir -p "$out"
+rm -f "$out/log" "$out/status" "$out/console"
+
+# each host dir, then out, is a virtio-9p device: #9/0, #9/1, ...
+# in the machine, in this order; hosttags names them for termrc
+dev=
+tags=
+n=0
+for t in ${host:-} out="$out"; do
+	dev="$dev -fsdev local,id=h$n,path=${t#*=},security_model=none,multidevs=remap"
+	dev="$dev -device virtio-9p-pci,fsdev=h$n,mount_tag=${t%%=*},disable-legacy=on"
+	tags=$tags${tags:+,}${t%%=*}
+	n=$((n+1))
+done
+
+# the root: u9fs on the guest side of QEMU's network (as id 0, a
+# container, no user namespace is needed, or to be had), or the file
+# server fs.  auth is QEMU's host, which refuses bootrc's ask for
+# secstore keys at once: an address that does not answer waits out
+# TCP's retries
+net=user,id=n0
+if [ -z "${fs:-}" ]; then
+	[ -x "$here/u9fs" ] || fatal "no $here/u9fs: setup u9fs"
+	ns=
+	[ "$(id -u)" = 0 ] || ns='unshare -r'
+	fs=10.0.2.100
+	net="$net,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
+fi
+timeout "${timeout:-3600}" qemu-system-x86_64 -accel kvm -accel tcg -cpu max \
+	-m "${mem:-1G}" -smp "${cpus:-2}" -nographic -no-reboot -kernel "$kernel" $dev ${qemu:-} \
+	-append "nobootprompt=tcp fs=$fs auth=10.0.2.2 console=0 b115200 user=glenda sysname=$name script=${script:-} hosttags=$tags ${args:-} $*" \
+	-netdev "$net${fwd:+,$fwd}" -device "$nic,netdev=n0" \
+	-monitor "unix:$out/mon,server=on,wait=off" \
+	>"$out/console" 2>&1
+
+cat "$out/log" 2>/dev/null
+[ -z "${script:-}" ] && exit
+[ -f "$out/status" ] || { tail -n 20 "$out/console" >&2; fatal "no status: console in $out/console"; }
+[ -s "$out/status" ] && fatal "$name: $(cat "$out/status")"
+exit 0

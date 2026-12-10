@@ -9,19 +9,18 @@
 if(! grep -s '^127\.0\.0\.1 ' /net/ipselftab)
 	ip/ipconfig loopback /dev/null 127.1
 ramfs
+# names (QEMU's resolver is the host's: in Docker, name.network)
+if(! test -e /net/dns)
+	ndb/dns -r
 
-# the host dirs: virtio9p(3) devices, in hosttags' order (from run),
-# each on /mnt/host/tag; with no hosttags, #9/0 is /mnt/host
-if(~ $#hosttags 0)
-	mount -c '#9/0' /mnt/host
-if not{
-	ramfs -m /mnt/host
-	n=()
-	for(t in `{echo $hosttags | sed 's/,/ /g'}){
-		mkdir /mnt/host/$t
-		mount -c '#9/'^$#n /mnt/host/$t
-		n=($n 1)
-	}
+# the host dirs: virtio9p(3) devices, in hosttags' order (from
+# boot), each on /mnt/host/tag
+ramfs -m /mnt/host
+n=()
+for(t in `{echo $hosttags | sed 's/,/ /g'}){
+	mkdir /mnt/host/$t
+	mount -c '#9/'^$#n /mnt/host/$t
+	n=($n 1)
 }
 aux/listen1 -t tcp!*!17019 /bin/rc &
 
