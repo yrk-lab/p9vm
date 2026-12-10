@@ -91,8 +91,12 @@ each directory mounted on /vm/tag is /mnt/host/tag in it, and
 its output.  Its rc listens on the container's port 17019, as do
 the ports in $ports.  Containers on one network dial each other as
 name.network (Plan 9's DNS wants a dot): test/compose.yml.  bin/run
-and bin/machine both boot by bin/boot.  Under emulation (no
-/dev/kvm) the smoke test took as long as with KVM.
+and bin/machine both boot by bin/boot.  kernel, mem, cpus and qemu
+in the environment win, as in an instance's vm: kernel=386/9pcf.elf
+boots 9legacy's 386 terminal in the same image and root (it has
+virtio9p too), and so does kernel=386/9pcf.elf bin/run for an
+instance.  Under emulation (no /dev/kvm) the smoke test took as
+long as with KVM.
 
 Published, with its root on /9: ghcr.io/yrk-lab/p9vm:9front and
 ghcr.io/yrk-lab/p9vm:9legacy.

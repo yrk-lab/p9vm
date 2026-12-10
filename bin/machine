@@ -7,13 +7,16 @@
 #	/vm/out is its output.  Its rc listens on the container's port
 #	17019, and so do the ports in $ports (tcp, the same numbers).
 #	fs, a file server's name or address, is its root instead of /9.
+#	kernel, mem, cpus, qemu: as in an instance's vm (bin/boot).
 #	No script: it runs until turned off.
 set -uo pipefail
 . "$(dirname "$0")/../lib/fns"
+# the system's kernel, unless the environment names one (in the root,
+# as 386/9pcf.elf, or a path; the system's may be in p9vm: $here)
+k=${kernel:-}
 s=("$here"/lib/9*)
 . "$s"
-# the kernel may be in p9vm: $here
-eval kernel=$kernel
+eval kernel=${k:-$kernel}
 export root=/9 name=$(hostname) out=/vm/out script=${1:-} kernel nic args
 shift $(($# > 1 ? 1 : $#))
 [[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad sysname $name: --hostname, a letter, then letters and digits"
