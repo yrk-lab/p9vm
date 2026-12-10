@@ -38,4 +38,5 @@ COPY kern kern
 COPY test test
 COPY --from=build /p9vm/u9fs u9fs
 RUN mkdir -p /9 /vm/out /vm/src
+LABEL org.opencontainers.image.source=https://github.com/yrk-lab/p9vm
 ENTRYPOINT ["bin/ci"]

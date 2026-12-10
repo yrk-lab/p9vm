@@ -1,5 +1,6 @@
 # Make each system's root (the ISO cached), then run test/hello.rc
-# on it twice: by bin/run on the runner, and by the system's image.
+# on it twice: by bin/run on the runner, and by the system's image;
+# on main, publish the images with their roots, and use them.
 name: ci
 on: [push, pull_request, workflow_dispatch]
 jobs:
@@ -40,3 +41,52 @@ jobs:
             p9vm:${{ matrix.sys }} src/test/hello.rc greet=hello
       - if: failure()
         run: tail -n 40 work/*/console out/console 2>/dev/null || true
+
+  # on main: each system's image with its root on /9, as
+  # ghcr.io/yrk-lab/p9vm:sys
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        sys: [9front, 9legacy]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: dl
+          key: iso-${{ matrix.sys }}-${{ hashFiles(format('lib/{0}', matrix.sys)) }}
+      - run: bin/setup ${{ matrix.sys }}
+      - run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker build --build-arg sys=${{ matrix.sys }} -t p9vm-tools .
+          printf 'FROM p9vm-tools\nCOPY . /9\n' |
+            docker build -t ghcr.io/yrk-lab/p9vm:${{ matrix.sys }} -f - ${{ matrix.sys }}
+          docker push ghcr.io/yrk-lab/p9vm:${{ matrix.sys }}
+
+  # the published image as a job's container, as another project's CI
+  # would use it: the checkout is /vm/src
+  use:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      matrix:
+        sys: [9front, 9legacy]
+    container:
+      image: ghcr.io/yrk-lab/p9vm:${{ matrix.sys }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --device /dev/kvm
+      volumes:
+        - /home/runner/work/p9vm/p9vm:/vm/src
+    steps:
+      - uses: actions/checkout@v7
+      - run: timeout=600 /p9vm/bin/ci src/test/hello.rc greet=hello
