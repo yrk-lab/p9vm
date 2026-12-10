@@ -70,7 +70,7 @@ Variables in vm (new writes them; edit to taste):
 	vmsh		host port of the machine's rc (17101 up)
 	nic		QEMU's network device
 	args		more for the boot line (plan9.ini variables)
-	host		tag=dir ..., or a single prepared /dir (Docker)
+	host		tag=dir ...
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
 
 The first four are written as mem=${mem:-1G}: run's environment
@@ -83,31 +83,36 @@ secstore keys; run sets auth=10.0.2.2, QEMU's host, which refuses
 at once, instead of TCP's 75 s of retries.
 
 Docker: see Dockerfile.  An image is for one system (--build-arg
-sys=9front, or 9legacy) and has only its tools; the root is
-mounted from the host on /9 (an image FROM it may COPY one in).
-Its entry, bin/ci, runs instance ci, whose host dir is /vm as it is,
-all of /mnt/host: mount the tree on /vm/src and the output on
-/vm/out.  Under
-emulation (no /dev/kvm) the smoke test took as long as with KVM.
+sys=9front, or 9legacy), and a container is one machine, booted by
+bin/machine: no instances, as Docker gives each container its own
+name, ports and files.  Its sysname is the container's hostname;
+each directory mounted on /vm/tag is /mnt/host/tag in it, and
+/n/tag (its /cfg/$sysname, made in /9 the first time); /vm/out is
+its output.  Its rc listens on the container's port 17019, as do
+the ports in $ports.  Containers on one network dial each other as
+name.network (Plan 9's DNS wants a dot): test/compose.yml.  bin/run
+and bin/machine both boot by bin/boot.  Under emulation (no
+/dev/kvm) the smoke test took as long as with KVM.
 
 Published, with its root on /9: ghcr.io/yrk-lab/p9vm:9front and
 ghcr.io/yrk-lab/p9vm:9legacy.
 
-	docker run --rm --device /dev/kvm -v $PWD:/vm/src \
+	docker run --rm --device /dev/kvm --hostname t -v $PWD:/vm/src \
 		ghcr.io/yrk-lab/p9vm:9front src/test.rc
 
 In GitHub Actions, as a job's container (the checkout on /vm/src):
 
 	container:
 	  image: ghcr.io/yrk-lab/p9vm:9front
-	  options: --device /dev/kvm
+	  options: --device /dev/kvm --hostname ci
 	  volumes:
 	    - /home/runner/work/REPO/REPO:/vm/src
 	steps:
 	  - uses: actions/checkout@v7
-	  - run: /p9vm/bin/ci src/test.rc
+	  - run: /p9vm/bin/machine src/test.rc
 
 CI: .github/workflows/ci.yml makes each root (the ISO cached) and
-runs test/hello.rc by bin/run and by the system's image; on main
-it publishes the images, roots in, and runs the test in each as a
-job's container.
+runs test/hello.rc by bin/run and by the system's image, and
+test/peer.rc between two containers; on main it publishes the
+images, roots in, runs the test in each as a job's container, and
+two machines of each by test/compose.yml.

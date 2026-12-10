@@ -1,16 +1,15 @@
 #!/bin/bash
-# new [-s sys] name [tag=dir... | /dir]
+# new [-s sys] name [tag=dir...]
 #	Make instance name in the root, here/sys or $root: cfg/name/vm,
 #	termrc and ns.  sys is a file in lib, by default the first.
-#	Each dir is /mnt/host/tag in the machine; a single /dir is served
-#	as it is (Docker: README).  The vmsh port is one past the
-#	highest the instances here have (from 17101), and free.
+#	Each dir is /mnt/host/tag in the machine.  The vmsh port is one
+#	past the highest the instances here have (from 17101), and free.
 set -euo pipefail
 . "$(dirname "$0")/../lib/fns"
 s=("$here"/lib/9*)
 sys=${s##*/}
 [ "${1:-}" = -s ] && { sys=$2; shift 2; }
-[ $# -ge 1 ] || usage '[-s sys] name [tag=dir... | /dir]'
+[ $# -ge 1 ] || usage '[-s sys] name [tag=dir...]'
 name=$1
 shift
 [ -f "$here/lib/$sys" ] || fatal "no system $sys"
@@ -24,8 +23,8 @@ c=$root/cfg/$name
 [[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad name $name: a letter, then letters and digits"
 for s; do
 	d=${s#*=}
-	[[ $s =~ ^[a-z][a-z0-9]*=/ && ${s%%=*} != out ]] || [[ $# = 1 && $s == /* ]] ||
-		fatal "bad host dir $s: tag=/dir (not out), or a single /dir"
+	[[ $s =~ ^[a-z][a-z0-9]*=/ && ${s%%=*} != out ]] ||
+		fatal "bad host dir $s: tag=/dir (not out)"
 	[ -d "$d" ] || fatal "no directory $d"
 done
 

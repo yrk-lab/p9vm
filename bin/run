@@ -1,18 +1,14 @@
 #!/bin/bash
 # run name [script [var=value...]]
-#	Boot instance name (cfg/name in a root here, or in $root) under
-#	QEMU, sysname=name, its root from u9fs and its host dirs as
-#	virtio-9p devices, and run script, a path in /mnt/host, with
-#	the variables on the boot line: they are its
-#	environment.  Its output is work/name/log (printed), the console
-#	work/name/console, QEMU's monitor work/name/mon; the exit status
-#	is the script's.  timeout (seconds, default 3600) ends a run that
-#	hangs.
+#	Boot instance name (cfg/name in a root here, or in $root) by
+#	boot: sysname=name, the host dirs of its vm, its output in
+#	work/name, its rc on its vmsh port of this machine; run script,
+#	a path in /mnt/host, with the variables on the boot line: they
+#	are its environment.  The exit status is the script's.
 set -uo pipefail
 . "$(dirname "$0")/../lib/fns"
 [ $# -ge 1 ] || usage 'name [script [var=value...]]'
-name=$1
-script=${2:-}
+export name=$1 script=${2:-}
 shift $(($# > 1 ? 2 : 1))
 inst "$name"
 
@@ -20,47 +16,6 @@ inst "$name"
 exec 9<"$c/vm"
 flock -n 9 || fatal "$name is running"
 . "$c/vm"
-[[ $kernel == /* ]] || kernel=$root/$kernel
-
-# out is /mnt/host/out: work/name, or the prepared host dir's own
-out=$here/work/$name
-[[ $host == /* ]] && out=$host/out
-mkdir -p "$out"
-rm -f "$out/log" "$out/status" "$out/console"
-
-# each host dir, then out, is a virtio-9p device: #9/0, #9/1, ...
-# in the machine, in this order; hosttags names them for termrc.  A
-# single /dir is #9/0, all of /mnt/host
-d=($host out="$out")
-[[ $host == /* ]] && d=("host=$host")
-dev=
-n=0
-for t in "${d[@]}"; do
-	dev="$dev -fsdev local,id=h$n,path=${t#*=},security_model=none,multidevs=remap"
-	dev="$dev -device virtio-9p-pci,fsdev=h$n,mount_tag=${t%%=*},disable-legacy=on"
-	n=$((n+1))
-done
-tags=
-[[ $host == /* ]] || tags="hosttags=$(echo ${d[@]%%=*} | tr ' ' ,)"
-
-# as id 0 (a container) no user namespace is needed, or to be had.
-# auth is QEMU's host, which refuses bootrc's ask for secstore keys
-# at once: an address that does not answer waits out TCP's retries
-[ -x "$here/u9fs" ] || fatal "no $here/u9fs: setup u9fs"
-ns=
-[ "$(id -u)" = 0 ] || ns='unshare -r'
-fs=10.0.2.100
-net="user,id=n0,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
-net="$net,hostfwd=tcp:127.0.0.1:$vmsh-:17019${fwd:+,$fwd}"
-timeout "${timeout:-3600}" qemu-system-x86_64 -accel kvm -accel tcg -cpu max \
-	-m "$mem" -smp "$cpus" -nographic -no-reboot -kernel "$kernel" $dev $qemu \
-	-append "nobootprompt=tcp fs=$fs auth=10.0.2.2 console=0 b115200 user=glenda sysname=$name script=$script $tags $args $*" \
-	-netdev "$net" -device "$nic,netdev=n0" \
-	-monitor "unix:$out/mon,server=on,wait=off" \
-	>"$out/console" 2>&1
-
-cat "$out/log" 2>/dev/null
-[ -z "$script" ] && exit
-[ -f "$out/status" ] || { tail -n 20 "$out/console" >&2; fatal "no status: console in $out/console"; }
-[ -s "$out/status" ] && fatal "$name: $(cat "$out/status")"
-exit 0
+export root mem cpus kernel qemu nic args host
+export out=$here/work/$name fwd="hostfwd=tcp:127.0.0.1:$vmsh-:17019${fwd:+,$fwd}"
+exec "$here/bin/boot" "$@"

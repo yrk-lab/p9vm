@@ -1,0 +1,30 @@
+# Two machines on one network, p9: pa runs (no script), pb runs
+# test/peer.rc, which dials pa's rc by name, pa.p9, and address.
+#	sys=9front docker compose -f test/compose.yml up --exit-code-from pb
+# (from p9vm's directory; image p9vm:$sys).  A machine's name in
+# Plan 9 is name.network: its DNS wants a dot.
+name: p9vm
+services:
+  pa:
+    image: ghcr.io/yrk-lab/p9vm:${sys:-9front}
+    container_name: pa
+    hostname: pa
+    devices: [/dev/kvm]
+    networks:
+      p9:
+        ipv4_address: 172.30.9.2
+  pb:
+    image: ghcr.io/yrk-lab/p9vm:${sys:-9front}
+    container_name: pb
+    hostname: pb
+    devices: [/dev/kvm]
+    depends_on: [pa]
+    environment: [timeout=300]
+    volumes: [..:/vm/src:ro]
+    command: [src/test/peer.rc, peer=pa.p9, peeraddr=172.30.9.2]
+    networks: [p9]
+networks:
+  p9:
+    name: p9
+    ipam:
+      config: [{subnet: 172.30.9.0/24}]

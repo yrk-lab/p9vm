@@ -1,6 +1,7 @@
 # Make each system's root (the ISO cached), then run test/hello.rc
 # on it twice: by bin/run on the runner, and by the system's image;
-# on main, publish the images with their roots, and use them.
+# on main, publish the images with their roots, and use them: as a
+# job's container, and two machines by compose.
 name: ci
 on: [push, pull_request, workflow_dispatch]
 jobs:
@@ -37,8 +38,18 @@ jobs:
           docker build --build-arg sys=${{ matrix.sys }} -t p9vm:${{ matrix.sys }} .
           mkdir -p out
           docker run --rm --device /dev/kvm -e timeout=600 \
-            -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
+            --hostname t -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
             p9vm:${{ matrix.sys }} src/test/hello.rc greet=hello
+      - name: two machines, one network
+        run: |
+          docker network create p9
+          docker run -d --rm --name pa --hostname pa --network p9 --device /dev/kvm \
+            -v $PWD/${{ matrix.sys }}:/9 p9vm:${{ matrix.sys }}
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' pa)
+          docker run --rm --name pb --hostname pb --network p9 --device /dev/kvm -e timeout=600 \
+            -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro \
+            p9vm:${{ matrix.sys }} src/test/peer.rc peer=pa.p9 peeraddr=$ip
+          docker stop -t 1 pa
       - if: failure()
         run: tail -n 40 work/*/console out/console 2>/dev/null || true
 
@@ -84,9 +95,25 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-      options: --device /dev/kvm
+      options: --device /dev/kvm --hostname ci
       volumes:
         - /home/runner/work/p9vm/p9vm:/vm/src
     steps:
       - uses: actions/checkout@v7
-      - run: timeout=600 /p9vm/bin/ci src/test/hello.rc greet=hello
+      - run: timeout=600 /p9vm/bin/machine src/test/hello.rc greet=hello
+
+  # the published images, two machines by test/compose.yml
+  compose:
+    needs: publish
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sys: [9front, 9legacy]
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sys=${{ matrix.sys }} docker compose -f test/compose.yml up --exit-code-from pb
