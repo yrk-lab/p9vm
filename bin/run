@@ -1,8 +1,8 @@
 #!/bin/bash
 # run: boot an instance under QEMU, made on its first run, and run script in it
-# usage: run name [script [var=value...]]
+# usage: [sys=9front|9legacy] [host='tag=/dir ...'] run name [script [var=value...]]
 . "$(dirname "$0")/../lib/fns"
-[ $# -ge 1 ] || usage 'name [script [var=value...]]'
+[ $# -ge 1 ] || usage "name [script [var=value...]] (first run: sys=... host='tag=/dir ...' run ...)"
 export name=$1 script=$2
 shift $(($# > 1 ? 2 : 1))
 [[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad name $name: a letter, then letters and digits"

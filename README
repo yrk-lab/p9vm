@@ -18,7 +18,7 @@ of one root boot side by side.  An instance runs once at a time.
 	bin/setup [9front|9legacy]
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
-	bin/run name [script [var=value...]]
+	[sys=9front|9legacy] [host='tag=/dir ...'] bin/run name [script [var=value...]]
 		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's.  The first run makes the
