@@ -9,8 +9,13 @@ usage() { echo "usage: ${0##*/} $*" >&2; exit 2; }
 inst()
 {
 	local v
-	for v in ${root:-$here/*}/cfg/$1/vm; do
-		[ -f "$v" ] && { c=${v%/vm} root=${v%/cfg/*}; return; }
+	for v in ${root:-$here/*}/cfg/$1/vm
+	do
+		if test -f "$v"
+		then
+			c=${v%/vm} root=${v%/cfg/*}
+			return
+		fi
 	done
 	return 1
 }
