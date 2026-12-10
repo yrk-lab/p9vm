@@ -1,0 +1,11 @@
+#!/bin/bash
+# del name
+#	Remove instance name (its cfg/name; its output, work/name, stays),
+#	unless it is running.
+set -euo pipefail
+. "$(dirname "$0")/../lib/fns"
+[ $# = 1 ] || usage name
+inst "$1"
+exec 9<"$c/vm"
+flock -n 9 || fatal "$1 is running"
+rm -rf "$c"

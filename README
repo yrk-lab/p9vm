@@ -27,6 +27,9 @@ of one root boot side by side.  An instance runs once at a time.
 		exit status is the script's
 	bin/vmsh name [command]
 		rc in the running machine
+	bin/del name
+		remove instance name, unless it is running (its
+		output stays)
 
 In the machine, /mnt/host/out is the host's work/name: the
 script's output (log) and status are there, and anything else
@@ -48,7 +51,7 @@ lib/9front and lib/9legacy.
 
 An instance made before this boots without the host dirs: copy
 lib/termrc to cfg/name, and for 9front set kernel in its vm as
-lib/9front does (or make the instance again).
+lib/9front does (or del it and make it again).
 
 Example:
 
