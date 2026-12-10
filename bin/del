@@ -1,11 +1,9 @@
 #!/bin/bash
-# del name
-#	Remove instance name (its cfg/name; its output, work/name, stays),
-#	unless it is running.
-set -euo pipefail
+# del: remove an instance (its output, work/name, stays), unless it is running
+# usage: del name
 . "$(dirname "$0")/../lib/fns"
 [ $# = 1 ] || usage name
-inst "$1"
-exec 9<"$c/vm"
+inst "$1" || fatal "no instance $1"
+exec 9<"$c/vm" || exit
 flock -n 9 || fatal "$1 is running"
-rm -rf "$c"
+exec rm -rf "$c"

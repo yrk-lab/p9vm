@@ -1,12 +1,10 @@
 #!/bin/bash
-# vmsh name [command...]
-#	rc in running instance name, through its vmsh port (this
-#	machine only): with arguments, runs them as one rc command
-#	line; without, rc reads standard input (no prompt).
+# vmsh: rc in a running instance, by its vmsh port; arguments are one command line, else stdin
+# usage: vmsh name [command...]
 . "$(dirname "$0")/../lib/fns"
 [ $# -ge 1 ] || usage 'name [command...]'
-inst "$1"
+inst "$1" || fatal "no instance $1"
 . "$c/vm"
 shift
-[ $# = 0 ] || exec <<<"$*"
+[ $# = 0 ] || exec <<< "$*"
 exec nc -N 127.0.0.1 "$vmsh"

@@ -29,10 +29,9 @@ jobs:
       - name: setup
         run: bin/setup ${{ matrix.sys }}
       - name: run
-        run: |
-          bin/new -s ${{ matrix.sys }} t src=$PWD
-          echo 'bind /mnt/host/src /n/src' >>${{ matrix.sys }}/cfg/t/ns
-          timeout=600 bin/run t src/test/hello.rc greet=hello
+        env:
+          sys: ${{ matrix.sys }}
+        run: host=src=$PWD timeout=600 bin/run t src/test/hello.rc greet=hello
       - name: docker
         run: |
           docker build --build-arg sys=${{ matrix.sys }} -t p9vm:${{ matrix.sys }} .
@@ -105,7 +104,9 @@ jobs:
         - /home/runner/work/p9vm/p9vm:/vm/src
     steps:
       - uses: actions/checkout@v7
-      - run: kernel=${{ matrix.kernel }} timeout=600 /p9vm/bin/machine src/test/hello.rc greet=hello
+      - env:
+          kernel: ${{ matrix.kernel }}
+        run: timeout=600 /p9vm/bin/run ci src/test/hello.rc greet=hello
 
   # the published images, two machines by test/compose.yml
   compose:
