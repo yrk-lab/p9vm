@@ -31,7 +31,7 @@ jobs:
       - name: setup
         run: bin/setup $sys
       - name: run
-        run: host=src=$PWD timeout=600 bin/run t src/test/hello.rc greet=hello
+        run: vols=src=$PWD timeout=600 bin/run t src/test/hello.rc greet=hello
       - name: docker
         run: |
           docker build --build-arg sys=$sys -t p9vm:$sys .

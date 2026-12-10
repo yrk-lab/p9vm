@@ -13,7 +13,7 @@
 dev=
 tags=
 n=0
-for t in $host out="$out"
+for t in $vols out="$out"
 do
 	dev="$dev -fsdev local,id=h$n,path=${t#*=},security_model=none,multidevs=remap"
 	dev="$dev -device virtio-9p-pci,fsdev=h$n,mount_tag=${t%%=*},disable-legacy=on"

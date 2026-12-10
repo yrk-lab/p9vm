@@ -18,11 +18,11 @@ of one root boot side by side.  An instance runs once at a time.
 	bin/setup [9front|9legacy]
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
-	[sys=9front|9legacy] [host='tag=/dir ...'] bin/run name [script [var=value...]]
+	[sys=9front|9legacy] [vols='tag=/dir ...'] bin/run name [script [var=value...]]
 		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's.  The first run makes the
-		instance: sys=9legacy picks the system, host='tag=dir
+		instance: sys=9legacy picks the system, vols='tag=dir
 		...' its host dirs (each /mnt/host/tag and /n/tag in
 		the machine); the vmsh port is the next free one
 	bin/vmsh name [command]
@@ -56,7 +56,7 @@ lib/9front does (or del it and make it again).
 Example:
 
 	bin/setup
-	host="d3=$HOME/draw3d src=$HOME/9front-git" bin/run d3a d3/ref/9front/check.rc
+	vols="d3=$HOME/draw3d src=$HOME/9front-git" bin/run d3a d3/ref/9front/check.rc
 	bin/run d3a d3/ref/9front/check.rc	# again: vm remembers
 
 Variables in vm (the first run writes them; edit to taste):
@@ -68,7 +68,7 @@ Variables in vm (the first run writes them; edit to taste):
 	vmsh		host port of the machine's rc (17101 up)
 	nic		QEMU's network device
 	args		more for the boot line (plan9.ini variables)
-	host		tag=dir ...
+	vols		tag=dir ... (host in instances made before)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
 
 Written as mem=${mem:-1G}, all but fwd: run's environment wins.
@@ -81,7 +81,7 @@ at once, instead of TCP's 75 s of retries.
 
 Docker: see Dockerfile.  An image is for one system (--build-arg
 sys=9front, or 9legacy), and a container is one machine, the
-instance bin/run $(hostname), with root, out, hostdir, vmsh and addr
+instance bin/run $(hostname), with root, out, voldir, vmsh and addr
 set by the Dockerfile.  Its sysname is the container's hostname;
 each directory mounted on /vm/tag is /mnt/host/tag in it, and
 /n/tag (its /cfg/$sysname, made in /9 the first time); /vm/out is

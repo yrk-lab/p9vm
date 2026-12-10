@@ -1,14 +1,14 @@
 #!/bin/bash
 # run: boot an instance under QEMU, made on its first run, and run script in it
-# usage: [sys=9front|9legacy] [host='tag=/dir ...'] run name [script [var=value...]]
+# usage: [sys=9front|9legacy] [vols='tag=/dir ...'] run name [script [var=value...]]
 . "$(dirname "$0")/../lib/fns"
-[ $# -ge 1 ] || usage "name [script [var=value...]] (first run: sys=... host='tag=/dir ...' run ...)"
+[ $# -ge 1 ] || usage "name [script [var=value...]] (first run: sys=... vols='tag=/dir ...' run ...)"
 export name=$1 script=$2
 shift $(($# > 1 ? 2 : 1))
 [[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad name $name: a letter, then letters and digits"
 
-# vm, the instance's: what the environment sets wins.  host is
-# written ${host-...}, so a container with nothing on /vm has no host
+# vm, the instance's: what the environment sets wins.  vols is
+# written ${vols-...}, so a container with nothing on /vm has no host
 # dirs, not the ones its root's vm remembers
 mkvm()
 (
@@ -23,18 +23,18 @@ nic=\${nic:-$nic}
 args=\${args:-'$args'}
 vmsh=\${vmsh:-$port}
 fwd=
-host=\${host-'${host# }'}
+vols=\${vols-'${vols# }'}
 EOF
 )
 
 shopt -s nullglob
-if test -n "$hostdir"
+if test -n "$voldir"
 then
-	host=
-	for d in "$hostdir"/*/
+	vols=
+	for d in "$voldir"/*/
 	do
 		d=${d%/}
-		[ "${d##*/}" = out ] || host="$host ${d##*/}=$d"
+		[ "${d##*/}" = out ] || vols="$vols ${d##*/}=$d"
 	done
 fi
 
@@ -46,7 +46,7 @@ then
 	c=$root/cfg/$name
 	test -f "$here/lib/$sys" || fatal "no system $sys"
 	test -d "$root/rc" || fatal "no root $root: setup $sys"
-	for t in $host
+	for t in $vols
 	do
 		[[ $t =~ ^[a-z][a-z0-9]*=/ && ${t%%=*} != out && -d ${t#*=} ]] ||
 			fatal "bad host dir $t: tag=/dir (not out)"
@@ -78,7 +78,7 @@ then
 	then
 		{
 			cat "$here/lib/ns"
-			for t in $host
+			for t in $vols
 			do
 				echo "bind /mnt/host/${t%%=*} /n/${t%%=*}"
 			done
@@ -91,6 +91,8 @@ fi
 exec 9<"$c/vm" || exit
 flock -n 9 || fatal "$name is running"
 . "$c/vm"
+# vm files from before vols was named so call it host
+vols=${vols-$host}
 # bootrc knows no names yet: an address
 if test -n "$fs"
 then
@@ -101,6 +103,6 @@ for p in $ports
 do
 	fwd="${fwd:+$fwd,}hostfwd=tcp:$ip:$p-:$p"
 done
-export root mem cpus kernel qemu nic args host fs out=${out:-$here/work/$name}
+export root mem cpus kernel qemu nic args vols fs out=${out:-$here/work/$name}
 export fwd="hostfwd=tcp:$ip:$vmsh-:17019${fwd:+,$fwd}"
 exec "$here/bin/boot" "$@"

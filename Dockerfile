@@ -38,6 +38,6 @@ COPY --from=build /p9vm/u9fs u9fs
 RUN mkdir -p /9 /vm/out
 # bin/run: every directory in /vm is a host dir; the rc on 17019, for
 # all to dial
-ENV root=/9 out=/vm/out hostdir=/vm vmsh=17019 addr=
+ENV root=/9 out=/vm/out voldir=/vm vmsh=17019 addr=
 LABEL org.opencontainers.image.source=https://github.com/yrk-lab/p9vm
 ENTRYPOINT ["/bin/sh", "-c", "exec /p9vm/bin/run \"$(hostname)\" \"$@\"", "run"]
