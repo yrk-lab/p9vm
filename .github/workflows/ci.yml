@@ -90,6 +90,11 @@ jobs:
     strategy:
       matrix:
         sys: [9front, 9legacy]
+        kernel: ['']
+        include:
+          # 9legacy's 386 terminal: the same image and root
+          - sys: 9legacy
+            kernel: 386/9pcf.elf
     container:
       image: ghcr.io/yrk-lab/p9vm:${{ matrix.sys }}
       credentials:
@@ -100,7 +105,7 @@ jobs:
         - /home/runner/work/p9vm/p9vm:/vm/src
     steps:
       - uses: actions/checkout@v7
-      - run: timeout=600 /p9vm/bin/machine src/test/hello.rc greet=hello
+      - run: kernel=${{ matrix.kernel }} timeout=600 /p9vm/bin/machine src/test/hello.rc greet=hello
 
   # the published images, two machines by test/compose.yml
   compose:
