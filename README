@@ -18,13 +18,13 @@ of one root boot side by side.  An instance runs once at a time.
 	bin/setup [9front|9legacy]
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
-	bin/new [-s sys] name [tag=dir...]
-		make instance name: dir is /mnt/host/tag in the
-		machine; the vmsh port is the next free one
 	bin/run name [script [var=value...]]
 		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
-		exit status is the script's
+		exit status is the script's.  The first run makes the
+		instance: sys=9legacy picks the system, host='tag=dir
+		...' its host dirs (each /mnt/host/tag and /n/tag in
+		the machine); the vmsh port is the next free one
 	bin/vmsh name [command]
 		rc in the running machine
 	bin/del name
@@ -56,12 +56,10 @@ lib/9front does (or del it and make it again).
 Example:
 
 	bin/setup
-	bin/new d3a d3=$home/draw3d src=$home/9front-git
-	echo 'bind /mnt/host/d3 /n/d3
-	bind /mnt/host/src /n/src' >>9front/cfg/d3a/ns
-	bin/run d3a d3/ref/9front/check.rc
+	host="d3=$HOME/draw3d src=$HOME/9front-git" bin/run d3a d3/ref/9front/check.rc
+	bin/run d3a d3/ref/9front/check.rc	# again: vm remembers
 
-Variables in vm (new writes them; edit to taste):
+Variables in vm (the first run writes them; edit to taste):
 
 	mem cpus	QEMU's -m and -smp (1G, 2)
 	kernel		in the root, or a host path (a kernel just
@@ -73,8 +71,7 @@ Variables in vm (new writes them; edit to taste):
 	host		tag=dir ...
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
 
-The first four are written as mem=${mem:-1G}: run's environment
-wins.
+Written as mem=${mem:-1G}, all but fwd: run's environment wins.
 
 QEMU takes KVM when it can (-accel kvm -accel tcg).
 
@@ -83,15 +80,15 @@ secstore keys; run sets auth=10.0.2.2, QEMU's host, which refuses
 at once, instead of TCP's 75 s of retries.
 
 Docker: see Dockerfile.  An image is for one system (--build-arg
-sys=9front, or 9legacy), and a container is one machine, booted by
-bin/machine: no instances, as Docker gives each container its own
-name, ports and files.  Its sysname is the container's hostname;
+sys=9front, or 9legacy), and a container is one machine, the
+instance bin/run $(hostname), with root, out, hostdir, vmsh and addr
+set by the Dockerfile.  Its sysname is the container's hostname;
 each directory mounted on /vm/tag is /mnt/host/tag in it, and
 /n/tag (its /cfg/$sysname, made in /9 the first time); /vm/out is
 its output.  Its rc listens on the container's port 17019, as do
 the ports in $ports.  Containers on one network dial each other as
 name.network (Plan 9's DNS wants a dot): test/compose.yml.  bin/run
-and bin/machine both boot by bin/boot.  kernel, mem, cpus and qemu
+and the container are the same script.  kernel, mem, cpus and qemu
 in the environment win, as in an instance's vm: kernel=386/9pcf.elf
 boots 9legacy's 386 terminal in the same image and root (it has
 virtio9p too), and so does kernel=386/9pcf.elf bin/run for an
@@ -113,7 +110,7 @@ In GitHub Actions, as a job's container (the checkout on /vm/src):
 	    - /home/runner/work/REPO/REPO:/vm/src
 	steps:
 	  - uses: actions/checkout@v7
-	  - run: /p9vm/bin/machine src/test.rc
+	  - run: /p9vm/bin/run ci src/test.rc
 
 CI: .github/workflows/ci.yml makes each root (the ISO cached) and
 runs test/hello.rc by bin/run and by the system's image, and

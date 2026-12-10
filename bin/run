@@ -1,21 +1,106 @@
 #!/bin/bash
-# run name [script [var=value...]]
-#	Boot instance name (cfg/name in a root here, or in $root) by
-#	boot: sysname=name, the host dirs of its vm, its output in
-#	work/name, its rc on its vmsh port of this machine; run script,
-#	a path in /mnt/host, with the variables on the boot line: they
-#	are its environment.  The exit status is the script's.
-set -uo pipefail
+# run: boot an instance under QEMU, made on its first run, and run script in it
+# usage: run name [script [var=value...]]
 . "$(dirname "$0")/../lib/fns"
 [ $# -ge 1 ] || usage 'name [script [var=value...]]'
-export name=$1 script=${2:-}
+export name=$1 script=$2
 shift $(($# > 1 ? 2 : 1))
-inst "$name"
+[[ $name =~ ^[a-z][a-z0-9]*$ ]] || fatal "bad name $name: a letter, then letters and digits"
+
+# vm, the instance's: what the environment sets wins.  host is
+# written ${host-...}, so a container with nothing on /vm has no host
+# dirs, not the ones its root's vm remembers
+mkvm()
+(
+	. "$here/lib/$sys"
+	cat <<EOF
+# instance $name, for bin/run: the environment wins
+mem=\${mem:-1G}
+cpus=\${cpus:-2}
+kernel=\${kernel:-$kernel}
+qemu=\${qemu:-}
+nic=\${nic:-$nic}
+args=\${args:-'$args'}
+vmsh=\${vmsh:-$port}
+fwd=
+host=\${host-'${host# }'}
+EOF
+)
+
+shopt -s nullglob
+if test -n "$hostdir"
+then
+	host=
+	for d in "$hostdir"/*/
+	do
+		d=${d%/}
+		[ "${d##*/}" = out ] || host="$host ${d##*/}=$d"
+	done
+fi
+
+if ! inst "$name"
+then
+	s=("$here"/lib/9*)
+	sys=${sys:-${s##*/}}
+	root=${root:-$here/$sys}
+	c=$root/cfg/$name
+	test -f "$here/lib/$sys" || fatal "no system $sys"
+	test -d "$root/rc" || fatal "no root $root: setup $sys"
+	for t in $host
+	do
+		[[ $t =~ ^[a-z][a-z0-9]*=/ && ${t%%=*} != out && -d ${t#*=} ]] ||
+			fatal "bad host dir $t: tag=/dir (not out)"
+	done
+	# one past the highest of the instances here; instances in other
+	# roots are not seen, so skip ports in use
+	port=$vmsh
+	if test -z "$port"
+	then
+		port=$(awk -F '[^0-9]+' '
+			/^vmsh=/ && $2 > m {
+				m = $2
+			}
+			END {
+				print (m ? m : 17100) + 1
+			}' /dev/null "$here"/*/cfg/*/vm "$root"/cfg/*/vm)
+		while (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null
+		do
+			port=$((port + 1))
+		done
+	fi
+	{
+		mkdir -p "$c" &&
+			mkvm >"$c/vm" &&
+			cp "$here/lib/termrc" "$c/"
+	} || exit
+	# ns may be the owner's, from a container that ran before vm was made
+	if ! test -f "$c/ns"
+	then
+		{
+			cat "$here/lib/ns"
+			for t in $host
+			do
+				echo "bind /mnt/host/${t%%=*} /n/${t%%=*}"
+			done
+		} >"$c/ns" || exit
+	fi
+	echo "$c: vmsh port $port" >&2
+fi
 
 # one run of an instance at a time: the lock goes with the process
-exec 9<"$c/vm"
+exec 9<"$c/vm" || exit
 flock -n 9 || fatal "$name is running"
 . "$c/vm"
-export root mem cpus kernel qemu nic args host
-export out=$here/work/$name fwd="hostfwd=tcp:127.0.0.1:$vmsh-:17019${fwd:+,$fwd}"
+# bootrc knows no names yet: an address
+if test -n "$fs"
+then
+	a=$(getent hosts "$fs") && fs=${a%% *}
+fi
+ip=${addr-127.0.0.1}
+for p in $ports
+do
+	fwd="${fwd:+$fwd,}hostfwd=tcp:$ip:$p-:$p"
+done
+export root mem cpus kernel qemu nic args host fs out=${out:-$here/work/$name}
+export fwd="hostfwd=tcp:$ip:$vmsh-:17019${fwd:+,$fwd}"
 exec "$here/bin/boot" "$@"

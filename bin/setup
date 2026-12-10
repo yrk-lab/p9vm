@@ -1,50 +1,58 @@
 #!/bin/bash
-# setup [9front|9legacy|u9fs]
-#	Make the root here/9front or here/9legacy (or $root) from the
-#	ISO (iso=file, or fetched into dl/ once; lib/9front says from
-#	where, rel picks 9front's release), and u9fs.  The ISO is
-#	loop-mounted (sudo): that keeps the modes u9fs serves, which
-#	the extractors lose or cannot read.  setup u9fs makes only
-#	u9fs; u9fsflags adds to its CFLAGS.
-set -euo pipefail
+# setup: make a root (here/9front, here/9legacy or $root) from the release's ISO, and u9fs
+# usage: setup [9front|9legacy|u9fs]
 . "$(dirname "$0")/../lib/fns"
 sys=${1:-9front}
 
-if [ ! -x "$here/u9fs" ]; then
-	s=$(mktemp -d)
-	git clone -q --depth=1 --filter=blob:none --sparse https://github.com/plan9foundation/plan9 "$s"
-	git -C "$s" sparse-checkout set sys/src/cmd/unix/u9fs
-	make -C "$s/sys/src/cmd/unix/u9fs" >/dev/null \
-		CFLAGS="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF ${u9fsflags:-}"
-	cp "$s/sys/src/cmd/unix/u9fs/u9fs" "$here/u9fs"
-	rm -rf "$s"
+if ! test -x "$here/u9fs"
+then
+	repo=https://github.com/plan9foundation/plan9
+	dir=sys/src/cmd/unix/u9fs
+	flags="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF $u9fsflags"
+	{
+		tmp=$(mktemp -d) &&
+			git clone -q --depth=1 --filter=blob:none --sparse "$repo" "$tmp" &&
+			git -C "$tmp" sparse-checkout set "$dir" &&
+			make -C "$tmp/$dir" CFLAGS="$flags" >/dev/null &&
+			cp "$tmp/$dir/u9fs" "$here/u9fs" &&
+			rm -rf "$tmp"
+	} || exit
 fi
-[ $sys = u9fs ] && exit
+[ "$sys" = u9fs ] && exit
 
-[ -f "$here/lib/$sys" ] || fatal "no system $sys"
+test -f "$here/lib/$sys" || fatal "no system $sys"
 . "$here/lib/$sys"
 root=${root:-$here/$sys}
-if [ ! -d "$root/rc" ]; then
-	iso=${iso:-$here/dl/$sys.iso}
-	if [ ! -f "$iso" ]; then
-		mkdir -p "$here/dl"
-		curl -fL "$url" | $unz >"$iso.tmp"
-		mv "$iso.tmp" "$iso"
+iso=${iso:-$here/dl/$sys.iso}
+if ! test -d "$root/rc"
+then
+	if ! test -f "$iso"
+	then
+		{
+			mkdir -p "$here/dl" &&
+				curl -fL "$url" | $unz >"$iso.tmp" &&
+				mv "$iso.tmp" "$iso"
+		} || exit
 	fi
-	m=$(mktemp -d)
-	sudo mount -o loop,ro "$iso" "$m"
-	mkdir -p "$root"
-	cp -a "$m/." "$root/"
-	sudo umount "$m"
-	rmdir "$m"
-	chmod -R u+w "$root"
+	# a loop mount (sudo) keeps the modes u9fs serves: bsdtar cannot
+	# read Plan 9's ISOs, and 7z loses the modes
+	{
+		m=$(mktemp -d) &&
+			sudo mount -o loop,ro "$iso" "$m" &&
+			mkdir -p "$root" &&
+			cp -a "$m/." "$root/" &&
+			sudo umount "$m" &&
+			rmdir "$m" &&
+			chmod -R u+w "$root"
+	} || exit
 fi
 
 # u9fs serves the root chrooted, as id 0 (in a user namespace, or a
 # container's root), and looks users up in its etc/passwd; 9legacy
 # has no mntgen on /mnt, so mnt/host is made
-mkdir -p "$root/etc" "$root/cfg" "$root/mnt/host"
-for u in $(id -un) root; do
+mkdir -p "$root/etc" "$root/cfg" "$root/mnt/host" || exit
+for u in $(id -un) root
+do
 	grep -qs "^$u:" "$root/etc/passwd" || echo "$u:x:0:0::/:/bin/false" >>"$root/etc/passwd"
 	grep -qs "^$u:" "$root/etc/group" || echo "$u:x:0:" >>"$root/etc/group"
 done

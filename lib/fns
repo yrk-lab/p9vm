@@ -5,12 +5,17 @@ fatal() { echo "${0##*/}: $*" >&2; exit 1; }
 usage() { echo "usage: ${0##*/} $*" >&2; exit 2; }
 
 # inst name: the instance's directory c and its root (in $root, or
-# a root here)
+# a root here); false if there is none
 inst()
 {
 	local v
-	for v in ${root:-$here/*}/cfg/$1/vm; do
-		[ -f "$v" ] && { c=${v%/vm} root=${v%/cfg/*}; return; }
+	for v in ${root:-$here/*}/cfg/$1/vm
+	do
+		if test -f "$v"
+		then
+			c=${v%/vm} root=${v%/cfg/*}
+			return
+		fi
 	done
-	fatal "no instance $1"
+	return 1
 }

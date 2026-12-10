@@ -1,6 +1,5 @@
 # p9vm in a container, for one system, sys (a file in lib): the
-# container is one machine (bin/machine), sysname its hostname, its
-# root /9.  Each directory mounted on /vm/tag is /mnt/host/tag (and
+# container is one machine, bin/run $(hostname), its root /9.  Each directory mounted on /vm/tag is /mnt/host/tag (and
 # /n/tag) in it; /vm/out is its output.  Its rc is the container's
 # port 17019; containers on one Docker network dial each other as
 # name.network (test/compose.yml).
@@ -31,11 +30,14 @@ ARG sys
 RUN test -n "$sys" \
 	&& apk add --no-cache qemu-system-x86_64 bash util-linux-misc coreutils netcat-openbsd
 WORKDIR /p9vm
-COPY bin/boot bin/machine bin/
+COPY bin/boot bin/run bin/
 COPY lib/fns lib/ns lib/termrc lib/$sys lib/
 COPY kern kern
 COPY test test
 COPY --from=build /p9vm/u9fs u9fs
 RUN mkdir -p /9 /vm/out
+# bin/run: every directory in /vm is a host dir; the rc on 17019, for
+# all to dial
+ENV root=/9 out=/vm/out hostdir=/vm vmsh=17019 addr=
 LABEL org.opencontainers.image.source=https://github.com/yrk-lab/p9vm
-ENTRYPOINT ["bin/machine"]
+ENTRYPOINT ["/bin/sh", "-c", "exec /p9vm/bin/run \"$(hostname)\" \"$@\"", "run"]

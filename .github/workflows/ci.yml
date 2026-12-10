@@ -7,6 +7,8 @@ on: [push, pull_request, workflow_dispatch]
 jobs:
   test:
     runs-on: ubuntu-24.04
+    env:
+      sys: ${{ matrix.sys }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,28 +29,25 @@ jobs:
           path: dl
           key: iso-${{ matrix.sys }}-${{ hashFiles(format('lib/{0}', matrix.sys)) }}
       - name: setup
-        run: bin/setup ${{ matrix.sys }}
+        run: bin/setup $sys
       - name: run
-        run: |
-          bin/new -s ${{ matrix.sys }} t src=$PWD
-          echo 'bind /mnt/host/src /n/src' >>${{ matrix.sys }}/cfg/t/ns
-          timeout=600 bin/run t src/test/hello.rc greet=hello
+        run: host=src=$PWD timeout=600 bin/run t src/test/hello.rc greet=hello
       - name: docker
         run: |
-          docker build --build-arg sys=${{ matrix.sys }} -t p9vm:${{ matrix.sys }} .
+          docker build --build-arg sys=$sys -t p9vm:$sys .
           mkdir -p out
           docker run --rm --device /dev/kvm -e timeout=600 \
-            --hostname t -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
-            p9vm:${{ matrix.sys }} src/test/hello.rc greet=hello
+            --hostname t -v $PWD/$sys:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
+            p9vm:$sys src/test/hello.rc greet=hello
       - name: two machines, one network
         run: |
           docker network create p9
           docker run -d --rm --name pa --hostname pa --network p9 --device /dev/kvm \
-            -v $PWD/${{ matrix.sys }}:/9 p9vm:${{ matrix.sys }}
+            -v $PWD/$sys:/9 p9vm:$sys
           ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' pa)
           docker run --rm --name pb --hostname pb --network p9 --device /dev/kvm -e timeout=600 \
-            -v $PWD/${{ matrix.sys }}:/9 -v $PWD:/vm/src:ro \
-            p9vm:${{ matrix.sys }} src/test/peer.rc peer=pa.p9 peeraddr=$ip
+            -v $PWD/$sys:/9 -v $PWD:/vm/src:ro \
+            p9vm:$sys src/test/peer.rc peer=pa.p9 peeraddr=$ip
           docker stop -t 1 pa
       - if: failure()
         run: tail -n 40 work/*/console out/console 2>/dev/null || true
@@ -59,6 +58,9 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-24.04
+    env:
+      sys: ${{ matrix.sys }}
+      token: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: read
       packages: write
@@ -71,13 +73,13 @@ jobs:
         with:
           path: dl
           key: iso-${{ matrix.sys }}-${{ hashFiles(format('lib/{0}', matrix.sys)) }}
-      - run: bin/setup ${{ matrix.sys }}
+      - run: bin/setup $sys
       - run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker build --build-arg sys=${{ matrix.sys }} -t p9vm-tools .
+          echo "$token" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --build-arg sys=$sys -t p9vm-tools .
           printf 'FROM p9vm-tools\nCOPY . /9\n' |
-            docker build -t ghcr.io/yrk-lab/p9vm:${{ matrix.sys }} -f - ${{ matrix.sys }}
-          docker push ghcr.io/yrk-lab/p9vm:${{ matrix.sys }}
+            docker build -t ghcr.io/yrk-lab/p9vm:$sys -f - $sys
+          docker push ghcr.io/yrk-lab/p9vm:$sys
 
   # the published image as a job's container, as another project's CI
   # would use it: the checkout is /vm/src
@@ -105,12 +107,16 @@ jobs:
         - /home/runner/work/p9vm/p9vm:/vm/src
     steps:
       - uses: actions/checkout@v7
-      - run: kernel=${{ matrix.kernel }} timeout=600 /p9vm/bin/machine src/test/hello.rc greet=hello
+      - env:
+          kernel: ${{ matrix.kernel }}
+        run: timeout=600 /p9vm/bin/run ci src/test/hello.rc greet=hello
 
   # the published images, two machines by test/compose.yml
   compose:
     needs: publish
     runs-on: ubuntu-24.04
+    env:
+      sys: ${{ matrix.sys }}
     strategy:
       matrix:
         sys: [9front, 9legacy]
@@ -121,4 +127,4 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sys=${{ matrix.sys }} docker compose -f test/compose.yml up --exit-code-from pb
+          docker compose -f test/compose.yml up --exit-code-from pb
