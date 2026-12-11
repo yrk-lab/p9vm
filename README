@@ -37,28 +37,31 @@ the script leaves.  /tmp is a ramfs.  The machine turns itself
 off after the script, unless keep=1 is among the variables or
 there is no script; then vmsh name "echo reboot >'#c/reboot'".
 
-Both systems boot alike: the root comes over TCP from u9fs
-(fs=10.0.2.100, QEMU's guestfwd), which does not listen on the
-host.  The host dirs and out are QEMU virtio-9p devices, mounted
-from virtio9p(3), #9/n: QEMU serves them itself, with no network
-in the path.  Writing a 50 MB file on 9front takes 0.2 s over
-them against 4.7 s over u9fs, reading it 0.2 s against 1.5 s; a
-single stat is 40% quicker; but du of /sys/src is three times
-slower (1.5 s against 0.5 s), as QEMU opens every entry of a
-directory it reads.  So the root stays on u9fs.  9legacy's kernels
-have the device; 9front's do not yet, so 9front instances boot
-kern/9front/9pc64 (kern/README).
+A 9front machine's root is one more virtio-9p device, after the
+host dirs (rootfs=virtio9p in its vm, from lib/9front); 9legacy's
+comes over TCP from u9fs (fs=10.0.2.100, QEMU's guestfwd), which
+does not listen on the host.  The host dirs and out are QEMU
+virtio-9p devices, mounted from virtio9p(3), #9/n: QEMU serves
+them itself, with no network in the path.  On 9front, against
+u9fs, writing a 50 MB file takes 0.2 s against 4.7 s, reading it
+0.2 s against 1.5 s, a single stat is 40% quicker and an in-tree
+parallel build about twice as fast, but du of /sys/src is three
+times slower (1.5 s against 0.5 s), as QEMU opens every entry of a
+directory it reads.  9legacy's kernels have the device; 9front's
+do not yet, so 9front instances boot kern/9front/9pc64
+(kern/README).
 
 u9fs is built with lib/u9fs.h, which turns on TCP_QUICKACK before
 each read: slirp sends a Twrite in segments, and its Nagle waited
 on u9fs's delayed ACK, 40 ms a write.  A u9fs built before needs
 rm u9fs; bin/setup u9fs.
-What differs, the ISO, the kernel and the network device, is in
-lib/9front and lib/9legacy.
+
+What differs, the ISO, the kernel, the network device and the root
+fs, is in lib/9front and lib/9legacy.
 
 An instance made before this boots without the host dirs: copy
-lib/termrc to cfg/name, and for 9front set kernel in its vm as
-lib/9front does (or del it and make it again).
+lib/termrc to cfg/name, and for 9front set kernel and rootfs in its
+vm as lib/9front does (or del it and make it again).
 
 Example:
 
@@ -77,6 +80,7 @@ Variables in vm (the first run writes them; edit to taste):
 	args		more for the boot line (plan9.ini variables)
 	vols		tag=dir ... (host in instances made before)
 	fwd		more for -netdev, as hostfwd=tcp:127.0.0.1:p-:q
+	rootfs		virtio9p: the root over virtio9p(3), not u9fs
 
 Written as mem=${mem:-1G}, all but fwd: run's environment wins.
 

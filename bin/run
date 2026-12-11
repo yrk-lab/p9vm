@@ -21,6 +21,7 @@ kernel=\${kernel:-$kernel}
 qemu=\${qemu:-}
 nic=\${nic:-$nic}
 args=\${args:-'$args'}
+rootfs=\${rootfs:-$rootfs}
 vmsh=\${vmsh:-$port}
 fwd=
 vols=\${vols-'${vols# }'}
@@ -103,6 +104,6 @@ for p in $ports
 do
 	fwd="${fwd:+$fwd,}hostfwd=tcp:$ip:$p-:$p"
 done
-export root mem cpus kernel qemu nic args vols fs out=${out:-$here/work/$name}
+export root rootfs mem cpus kernel qemu nic args vols fs out=${out:-$here/work/$name}
 export fwd="hostfwd=tcp:$ip:$vmsh-:17019${fwd:+,$fwd}"
 exec "$here/bin/boot" "$@"

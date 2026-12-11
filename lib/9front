@@ -1,7 +1,9 @@
 # 9front: where setup gets the root (unz uncompresses it), and
-# how new boots an instance: p9vm's kernel, which has virtio9p(3)
+# how new boots an instance: p9vm's kernel, which has virtio9p(3),
+# and the root over it
 url=https://9front.org/iso/9front-${rel:-11952}.amd64.iso.gz
 kernel='$here/kern/9front/9pc64'
 nic=e1000
 args=
+rootfs=virtio9p
 unz=gunzip

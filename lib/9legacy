@@ -4,4 +4,5 @@ url=http://9legacy.org/download/9legacy.iso.bz2
 kernel=amd64/9k10f.elf
 nic=virtio-net-pci
 args='*nomp=1'
+rootfs=u9fs
 unz=bunzip2

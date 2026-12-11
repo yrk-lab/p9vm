@@ -21,22 +21,30 @@ do
 	n=$((n + 1))
 done
 
-# the root: u9fs on the guest side of QEMU's network, or the file
-# server fs.  As id 0 (a container) no user namespace is needed, or
-# to be had
+# the root: the file server fs; or, with rootfs=virtio9p, one more
+# virtio-9p device, after the host dirs; or u9fs on the guest side of
+# QEMU's network.  As id 0 (a container) u9fs needs no user
+# namespace, or can have one.  auth is QEMU's host, which refuses
+# bootrc's ask for secstore keys at once; an address that does not
+# answer waits out TCP's retries (75 s)
 net=user,id=n0
-if test -z "$fs"
+if test -n "$fs"
 then
+	line="nobootprompt=tcp fs=$fs"
+elif [ "$rootfs" = virtio9p ]
+then
+	dev="$dev -fsdev local,id=r,path=$root,security_model=none,multidevs=remap"
+	dev="$dev -device virtio-9p-pci,fsdev=r,mount_tag=root,disable-legacy=on"
+	line="nobootprompt=virtio9p!$n"
+else
 	test -x "$here/u9fs" || fatal "no $here/u9fs: setup u9fs"
 	ns=
 	[ "$(id -u)" = 0 ] || ns='unshare -r'
 	fs=10.0.2.100
 	net="$net,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
+	line="nobootprompt=tcp fs=$fs"
 fi
-# auth is QEMU's host, which refuses bootrc's ask for secstore keys
-# at once; an address that does not answer waits out TCP's retries
-# (75 s)
-line="nobootprompt=tcp fs=$fs auth=10.0.2.2 console=0 b115200 user=glenda"
+line="$line auth=10.0.2.2 console=0 b115200 user=glenda"
 line="$line sysname=$name script=$script hosttags=$tags $args $*"
 timeout "${timeout:-3600}" qemu-system-x86_64 \
 	-accel kvm \
