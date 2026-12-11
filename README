@@ -41,11 +41,18 @@ Both systems boot alike: the root comes over TCP from u9fs
 (fs=10.0.2.100, QEMU's guestfwd), which does not listen on the
 host.  The host dirs and out are QEMU virtio-9p devices, mounted
 from virtio9p(3), #9/n: QEMU serves them itself, with no network
-in the path, several times faster than u9fs for bulk data (a 50
-MB file: 0.7 s against 5 to 6 s on 9front, 2.6 s against 12 to
-15 s on 9legacy), though about twice as slow for many small files
-(du of /sys/src), so the root stays on u9fs.  9legacy's kernels have the device; 9front's do not
-yet, so 9front instances boot kern/9front/9pc64 (kern/README).
+in the path.  Writing a 50 MB file on 9front takes 0.2 s over
+them against 4.7 s over u9fs, reading it 0.2 s against 1.5 s; a
+single stat is 40% quicker; but du of /sys/src is three times
+slower (1.5 s against 0.5 s), as QEMU opens every entry of a
+directory it reads.  So the root stays on u9fs.  9legacy's kernels
+have the device; 9front's do not yet, so 9front instances boot
+kern/9front/9pc64 (kern/README).
+
+u9fs is built with lib/u9fs.h, which turns on TCP_QUICKACK before
+each read: slirp sends a Twrite in segments, and its Nagle waited
+on u9fs's delayed ACK, 40 ms a write.  A u9fs built before needs
+rm u9fs; bin/setup u9fs.
 What differs, the ISO, the kernel and the network device, is in
 lib/9front and lib/9legacy.
 

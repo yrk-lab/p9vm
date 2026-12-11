@@ -8,7 +8,7 @@ if ! test -x "$here/u9fs"
 then
 	repo=https://github.com/plan9foundation/plan9
 	dir=sys/src/cmd/unix/u9fs
-	flags="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF $u9fsflags"
+	flags="-g -I. -Wno-implicit-function-declaration -DBit5=2 -DRunemax=0x10FFFF -include $here/lib/u9fs.h $u9fsflags"
 	{
 		tmp=$(mktemp -d) &&
 			git clone -q --depth=1 --filter=blob:none --sparse "$repo" "$tmp" &&

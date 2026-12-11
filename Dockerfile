@@ -19,7 +19,7 @@ FROM alpine:3.23 AS build
 RUN apk add --no-cache bash git make gcc musl-dev
 WORKDIR /p9vm
 COPY bin/setup bin/
-COPY lib/fns lib/
+COPY lib/fns lib/u9fs.h lib/
 # musl has no ruserok, which only u9fs's rhosts authentication calls
 RUN echo 'static int ruserok(const char *h, int s, const char *r, const char *l) { return -1; }' >/ruserok.h
 ENV u9fsflags="-include /ruserok.h"
