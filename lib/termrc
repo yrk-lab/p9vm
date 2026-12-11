@@ -5,6 +5,9 @@
 # boot line) with its output in /mnt/host/out, and turn off, unless
 # keep=1 or there is no script.  rc listens on 17019 for vmsh.
 
+# a root not over TCP leaves the network to here (QEMU's DHCP)
+if(! test -d /net/ipifc/0)
+	ip/ipconfig
 # a diskless boot has no loopback
 if(! grep -s '^127\.0\.0\.1 ' /net/ipselftab)
 	ip/ipconfig loopback /dev/null 127.1
