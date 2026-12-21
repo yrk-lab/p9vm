@@ -79,10 +79,14 @@ Windows 10 22H2 did not, on Intel or AMD, with WSL 3.0.5 (dmesg:
 a host runs the images, emulated.
 
 Such a host still has Windows' own hypervisor platform: QEMU for
-Windows, outside any container, with -accel whpx ran the awk loop
-in 0.27 s on Windows 10.  That QEMU has no virtio-9p, so the
+Windows (11.2 from winget), outside any container, with -accel whpx
+-cpu max ran the awk loop in 0.27 to 0.30 s on Windows 10, Intel
+and AMD alike, with the Windows Hypervisor Platform feature on.  On
+AMD it warns about performance monitoring features and register
+00002095; neither matters.  That QEMU has no virtio-9p, so the
 machine's root comes over TCP from u9fs, as 9legacy's does, and
-the host dirs with it.
+the host dirs with it; u9fs can run in a wslc container, its port
+published.  Such a boot stalls about 80 s before init (TCG too).
 
 What else the hosts showed: wslc's --gpus all gives /dev/dxg and
 /usr/lib/wsl as in a WSL distro; -v takes Windows paths and
