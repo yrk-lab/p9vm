@@ -88,8 +88,10 @@ machine's root comes over TCP from u9fs, as 9legacy's does, and
 the host dirs with it; u9fs can run in a wslc container, its port
 published.
 
-Give such a boot auth=10.0.2.15, the guest's own address on
-QEMU's user network.  Without it, auth is fs, and 9front's bootrc
+bin/boot gives every machine auth=10.0.2.15, its own address on
+QEMU's user network; give a boot by hand the same.  With auth
+unset it is fs, and with auth the host, 10.0.2.2, it is just as
+bad on Windows: 9front's bootrc
 dials secstore at tcp!fs!5356 before it mounts the root.  QEMU's
 user network on Windows never refuses a guest's connection to a
 closed host port, so the dial waits out TCP's retries, about 75 s,

@@ -24,9 +24,10 @@ done
 # the root: the file server fs; or, with rootfs=virtio9p, one more
 # virtio-9p device, after the host dirs; or u9fs on the guest side of
 # QEMU's network.  As id 0 (a container) u9fs needs no user
-# namespace, or can have one.  auth is QEMU's host, which refuses
-# bootrc's ask for secstore keys at once; an address that does not
-# answer waits out TCP's retries (75 s)
+# namespace, or can have one.  auth is the machine itself, which
+# refuses bootrc's ask for secstore keys at once; an address that does
+# not answer waits out TCP's retries (75 s), and QEMU's host is one on
+# Windows, where its user network never refuses
 net=user,id=n0
 if test -n "$fs"
 then
@@ -44,7 +45,7 @@ else
 	net="$net,guestfwd=tcp:$fs:564-cmd:$ns $here/u9fs -a none -u $(id -un) -l $out/.u9fs.log $root"
 	line="nobootprompt=tcp fs=$fs"
 fi
-line="$line auth=10.0.2.2 console=0 b115200 user=glenda"
+line="$line auth=10.0.2.15 console=0 b115200 user=glenda"
 line="$line sysname=$name script=$script hosttags=$tags $args $*"
 timeout "${timeout:-3600}" qemu-system-x86_64 \
 	-accel kvm \
