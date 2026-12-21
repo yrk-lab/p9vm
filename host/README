@@ -86,7 +86,16 @@ AMD it warns about performance monitoring features and register
 00002095; neither matters.  That QEMU has no virtio-9p, so the
 machine's root comes over TCP from u9fs, as 9legacy's does, and
 the host dirs with it; u9fs can run in a wslc container, its port
-published.  Such a boot stalls about 80 s before init (TCG too).
+published.
+
+Give such a boot auth=10.0.2.15, the guest's own address on
+QEMU's user network.  Without it, auth is fs, and 9front's bootrc
+dials secstore at tcp!fs!5356 before it mounts the root.  QEMU's
+user network on Windows never refuses a guest's connection to a
+closed host port, so the dial waits out TCP's retries, about 75 s,
+before init.  The guest's own address refuses at once: the machine
+answers vmsh in 11 s instead of 87.  A listener on 5356 that only
+closes is worse: bootrc then asks for a secstore password.
 
 What else the hosts showed: wslc's --gpus all gives /dev/dxg and
 /usr/lib/wsl as in a WSL distro; -v takes Windows paths and
