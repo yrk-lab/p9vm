@@ -6,6 +6,8 @@
 # usage: [t=secs] [user=glenda] [auth=host] dt host 'rc command'
 [ $# = 2 ] || { echo "usage: dt host 'rc command'" >&2; exit 2; }
 h=$1
+# drawterm asks the machine to chdir to this dir: one every machine has
+cd /
 # timeout puts drawterm in the background, off the terminal, unless
 # --foreground
 fg=--foreground
