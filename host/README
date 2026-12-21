@@ -78,6 +78,12 @@ Windows 10 22H2 did not, on Intel or AMD, with WSL 3.0.5 (dmesg:
 "Hyper-V: Nested features: 0x0"; microsoft/WSL issue 40735): such
 a host runs the images, emulated.
 
+Such a host still has Windows' own hypervisor platform: QEMU for
+Windows, outside any container, with -accel whpx ran the awk loop
+in 0.27 s on Windows 10.  That QEMU has no virtio-9p, so the
+machine's root comes over TCP from u9fs, as 9legacy's does, and
+the host dirs with it.
+
 What else the hosts showed: wslc's --gpus all gives /dev/dxg and
 /usr/lib/wsl as in a WSL distro; -v takes Windows paths and
 \\wsl.localhost\distro\... paths; the Windows host is
