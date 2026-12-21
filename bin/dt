@@ -1,6 +1,6 @@
 #!/bin/sh
 # dt: run an rc command on a Plan 9 machine through drawterm, without
-# graphics; keys come from the factotum in $NAMESPACE (host/bin/fact).
+# graphics; keys come from the factotum in $NAMESPACE (bin/fact).
 # usage: [t=secs] [user=glenda] [auth=host] dt host 'rc command'
 [ $# = 2 ] || { echo "usage: dt host 'rc command'" >&2; exit 2; }
 h=$1
