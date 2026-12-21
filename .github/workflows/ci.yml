@@ -39,6 +39,14 @@ jobs:
           docker run --rm --device /dev/kvm -e timeout=600 \
             --hostname t -v $PWD/$sys:/9 -v $PWD:/vm/src:ro -v $PWD/out:/vm/out \
             p9vm:$sys src/test/hello.rc greet=hello
+      - name: host tools
+        run: |
+          docker volume create p9ns
+          docker run -d --name fact -v p9ns:/ns --entrypoint fact p9vm:$sys
+          sleep 3
+          docker run --rm -v p9ns:/ns --entrypoint sh p9vm:$sys -c \
+            '9p ls factotum | grep -qx ctl && command -v drawterm dt vmsh'
+          docker rm -f fact
       - name: two machines, one network
         run: |
           docker network create p9
