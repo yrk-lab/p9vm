@@ -1,8 +1,14 @@
 #!/bin/sh
 # dt: run an rc command on a Plan 9 machine through drawterm, without
-# graphics; keys come from the factotum in $NAMESPACE (bin/fact).
+# graphics; keys come from the factotum in $NAMESPACE (bin/fact).  On a
+# terminal drawterm asks for a key factotum lacks and gives it to
+# factotum, so the next dt to that machine asks nothing.
 # usage: [t=secs] [user=glenda] [auth=host] dt host 'rc command'
 [ $# = 2 ] || { echo "usage: dt host 'rc command'" >&2; exit 2; }
 h=$1
-exec timeout "${t:-600}" drawterm -G -h "$h" -a "${auth:-$h}" \
-	-u "${user:-glenda}" -c "$2" </dev/null
+# timeout puts drawterm in the background, off the terminal, unless
+# --foreground
+fg=--foreground
+[ -t 0 ] || { exec </dev/null; fg=; }
+exec timeout $fg "${t:-600}" drawterm -G -h "$h" -a "${auth:-$h}" \
+	-u "${user:-glenda}" -c "$2"

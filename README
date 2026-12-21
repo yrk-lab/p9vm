@@ -145,9 +145,20 @@ so that a new Windows or Linux host needs only a container runtime:
 	dt	host 'rc command': runs the command on a machine
 		through drawterm, with fact's keys
 
-One container keeps factotum; its socket is on a named volume,
-which every other container mounts on /ns (podman, docker and wslc
-take the same arguments):
+On a host that only reaches machines, one container does it all:
+run it once (--restart always brings it back after a reboot), then
+dt in it.  drawterm asks for each machine's password the first time
+and keeps it in factotum:
+
+	wslc run -d --restart always --name p9 --entrypoint fact \
+		ghcr.io/yrk-lab/p9vm:9front
+	wslc exec -it p9 dt HOST 'cat /dev/sysname'
+
+The keys go when the container restarts; the next dt asks again.
+
+For machines in other containers too, factotum's socket goes on a
+named volume, which every other container mounts on /ns (podman
+and docker take the same arguments):
 
 	podman volume create p9ns
 	podman run -d --name fact -v p9ns:/ns --entrypoint fact \
