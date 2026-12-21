@@ -35,7 +35,7 @@ RUN apk add --no-cache bash git build-base linux-headers perl \
 	libx11-dev libxt-dev libxext-dev fontconfig-dev freetype-dev
 # plan9port with dp9ik, which 9front's auth servers speak
 ARG p9p=https://github.com/yrk-lab/plan9port
-ARG p9prev=5e9e3e54
+ARG p9prev=a2aee158
 RUN git clone -q $p9p /usr/local/plan9 && cd /usr/local/plan9 \
 	&& git checkout -q $p9prev \
 	&& ./INSTALL -r /usr/local/plan9 >/tmp/p9p.log 2>&1 \
