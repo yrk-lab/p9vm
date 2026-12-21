@@ -1,0 +1,86 @@
+host - p9vm with the host side tools, in a container
+
+The published images boot one machine each.  host/Dockerfile puts
+on top of one the tools a host uses to reach Plan 9 machines, so
+that a new Windows or Linux host needs only a container runtime:
+
+	factotum, 9pserve, 9p, namespace
+		from plan9port with dp9ik (yrk-lab/plan9port), as
+		9front's auth servers want
+	drawterm
+		9front's drawterm, built for X11; -G runs it without
+		a display
+	vmsh	p9vm's bin/vmsh, rc in a running instance
+	fact	keeps a factotum in $NAMESPACE (/ns)
+	dt	host 'rc command': runs the command on a machine
+		through drawterm, with fact's keys
+
+Build it from the top of the tree, for each system:
+
+	podman build -f host/Dockerfile --build-arg sys=9front \
+		-t p9vm-host:9front .
+
+wslc build takes the same arguments.  The build takes two to six
+minutes; the layer adds about 10 MB to the base.
+
+Keys
+
+One container keeps factotum; its socket is on a named volume,
+which every other container mounts on /ns:
+
+	podman volume create p9ns
+	podman run -d --name fact -v p9ns:/ns --entrypoint fact \
+		p9vm-host:9front
+	podman exec -it fact factotum -g \
+		'proto=dp9ik dom=DOM user=glenda !password?'
+	podman run --rm -v p9ns:/ns --entrypoint dt p9vm-host:9front \
+		HOST 'cat /dev/sysname'
+
+The keys live only in that factotum: they are gone when its
+container stops, and so after wsl --shutdown or a reboot.  A Unix
+socket does not cross from one runtime's VM to another's, so
+factotum, drawterm and the machines run under one runtime.
+
+Machine names
+
+The containers resolve names with the host's DNS, and on Windows
+that includes the host's own hosts file.  A name that only such a
+file knows does not move with the image: give the names at run
+time, from a file of your own outside this tree,
+
+	podman run --add-host NAME:ADDR ...
+
+or mount it over /etc/hosts.  Then a new host needs only that
+file.
+
+KVM
+
+Machines boot under QEMU, with KVM when the container has
+/dev/kvm and emulated (TCG) without it.  TCG works, at about one
+thirteenth of the speed: a 3 million step awk loop takes 0.16 s
+under KVM and 2.2 to 5 s emulated.
+
+wslc (WSL containers) gives no KVM yet: its VM does not expose
+the virtualization extensions, and wslc has no --device.  The WSL
+service has the switch but neither the CLI nor its settings do
+(microsoft/WSL issues 40736 and 41838).  Until then, run the same
+images with podman inside a WSL distro, which has /dev/kvm:
+
+	sudo apt-get install podman
+	podman run -d --name t9 --hostname t9 --device /dev/kvm \
+		--group-add keep-groups p9vm-host:9front
+	podman exec t9 vmsh t9 'cat /dev/sysname'
+
+That needs nested virtualization in WSL 2 itself: check for vmx
+(Intel) or svm (AMD) in /proc/cpuinfo.  Windows 11 on Intel gave
+it.
+Windows 10 22H2 did not, on Intel or AMD, with WSL 3.0.5 (dmesg:
+"Hyper-V: Nested features: 0x0"; microsoft/WSL issue 40735): such
+a host runs the images, emulated.
+
+What else the hosts showed: wslc's --gpus all gives /dev/dxg and
+/usr/lib/wsl as in a WSL distro; -v takes Windows paths and
+\\wsl.localhost\distro\... paths; the Windows host is
+host.wslc.internal.  From PowerShell, quotes and | inside a
+command line given to wslc exec are mangled: pipe a script to
+wslc exec -i instead.

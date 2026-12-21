@@ -1,0 +1,20 @@
+#!/bin/sh
+# fact: keep a factotum in $NAMESPACE for as long as the container runs.
+# Run it as a container of its own with $NAMESPACE on a shared volume;
+# other containers mount the volume and drawterm finds the keys there.
+# Load keys with
+#	podman exec -it fact factotum -g 'proto=dp9ik dom=D user=U !password?'
+mkdir -p "$NAMESPACE" && chmod 700 "$NAMESPACE" || exit
+if ! 9p ls factotum >/dev/null 2>&1
+then
+	rm -f "$NAMESPACE/factotum"
+	factotum || exit
+fi
+echo "factotum in $NAMESPACE"
+# factotum and 9pserve run in the background: stay until they go
+while 9p ls factotum >/dev/null 2>&1
+do
+	sleep 10
+done
+echo "factotum gone" >&2
+exit 1
