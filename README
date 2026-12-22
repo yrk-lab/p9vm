@@ -264,18 +264,16 @@ QEMU as it is and run a copy, from a WSL distro:
 X.rc sets the screen with aux/vga -m xga -l 1024x768x32.  Then
 /dev/kmesg says "virgl: coverage exact ... on"; args='*virgl=0' is
 the same machine with memdraw.  On an FX-8350 with a Radeon HD 7950
-draw3d's teapot3d -g 1024x768 takes 82 to 85 ms a frame, 126 to 127
-with memdraw; at 640x480 the two are alike, as is GLQuake (8 fps):
-the processor and the round trips to the host take the time.  A
+draw3d's teapot3d -g 1024x768 takes 41 to 46 ms a frame, 125 to 126
+with memdraw, and GLQuake's demo1 at 640x480 runs at 11.9 fps against
+8.1.  That is with no Remote Desktop session connected.  With one,
+virgl is slower (teapot3d 69 to 85 ms, GLQuake 8.2 to 10.7 fps), the
+QEMU window minimised or not, and memdraw is not: note which it was.  A
 kernel whose vgavirtio.c sleeps on the interrupt (9front draw3d-m5)
 is slower under WHPX, a test frame 23 ms against 3, and turns virgl
 off.  A program that wants /dev/kbd needs mount -b /srv/cons /dev,
 and a kernel built with its own tree's aux/kbdfs, as bootrc gives it
--b.  These were taken
-over Remote Desktop.  There a program that waits for the refresh gets
-32 frames a second, but QEMU's window does not wait: showing a frame
-costs it 1.4 ms, 0.2 minimised, and GLQuake and teapot3d ran no faster
-with the window minimised.  Not compared with a local screen.  This QEMU takes venus=on (Vulkan), but the DLL has no Vulkan code
+-b.  This QEMU takes venus=on (Vulkan), but the DLL has no Vulkan code
 in it, so Venus has nothing to run on; not tried with a guest.
 
 What else Windows hosts showed: wslc's --gpus all gives /dev/dxg
