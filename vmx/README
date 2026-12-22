@@ -58,6 +58,7 @@ system to install:
 	gcc -m32 -nostdlib -static -no-pie -Wl,-Ttext=0x7c00 \
 		-Wl,--build-id=none -Wl,--oformat=binary \
 		-o vmx/img/disk0 vmx/g/disk.S
+	truncate -s 64M vmx/img/disk0
 
 Hyper-V
 

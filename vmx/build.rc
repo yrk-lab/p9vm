@@ -8,7 +8,14 @@ src=/mnt/host/src
 out=/mnt/host/vmx/out
 L=/$objtype/lib
 
-fn quiet { grep -v '^([0-9a-z]c|[0-9]a|[0-9]l|ar|a - |r - )' }
+# make args: mk args, its output without the commands; stop if it fails
+fn make {
+	if(! mk $* >/tmp/mk.out >[2=1]){
+		tail -n 40 /tmp/mk.out
+		exit $"*^' in '^`{pwd}
+	}
+	grep -v '^([0-9a-z]c|[0-9]a|[0-9]l|ar|a - |r - )' /tmp/mk.out
+}
 
 if(! test -d $out/lib){
 	mkdir $out/lib
@@ -19,17 +26,18 @@ bind -b $out/lib $L
 bind -b $src/sys/include /sys/include
 bind -b $src/$objtype/include /$objtype/include
 bind -a $src/lib /lib
+bind -b $src/lib/ucd /lib/ucd
 
 for(l in libc libdraw libmemdraw libmemlayer){
 	cd $src/sys/src/$l
-	mk install >[2=1] | quiet
+	make install
 }
 cd $src/sys/src/cmd/vmx
-mk >[2=1] | quiet
+make
 cp 6.out $out/vmx || exit vmx
 echo vmx: ok
 cd $src/sys/src/9/pc64
-mk 'CONF=pc64' >[2=1] | quiet
+make 'CONF=pc64'
 cp 9pc64 $out/9pc64 || exit kernel
 echo kernel: ok
 exit ''
