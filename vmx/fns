@@ -1,0 +1,45 @@
+# vmx/fns: sourced by the scripts here
+. "$(dirname "$0")/../lib/fns"
+dir=$here/vmx
+repo=${repo:-https://github.com/yrk-lab/9front}
+ref=${ref:-next}
+trees='sys/include sys/src/9 sys/src/libc sys/src/libdraw sys/src/libmemdraw
+	sys/src/libmemlayer sys/src/cmd/vmx lib amd64/include'
+img=${img:-$dir/img}
+out=$dir/out
+mkdir -p "$out" "$img" || exit
+
+# machine script.rc [var=value...]: run it in the instance vmx, on
+# the kernel under test unless $kernel says otherwise
+machine()
+{
+	local s=$1
+	shift
+	# by default 40% is the kernel's, and a 2 GB guest does not fit
+	args="*kernelpercent=15 $args" \
+	mem=${mem:-3G} cpus=${cpus:-4} kernel=${kernel:-$out/9pc64} sys=9front \
+	vols="vmx=$dir src=${src:-$dir/src} img=$img" out=$out/run \
+		"$here/bin/run" vmx "vmx/$s" "$@"
+}
+
+# vtx: is there a VT-x to give the machine?
+vtx()
+{
+	local w
+	for w in vmx ept vpid unrestricted_guest
+	do
+		grep -qw "$w" /proc/cpuinfo ||
+			fatal "no $w in /proc/cpuinfo: vmx needs Intel's VT-x, nested if this is a VM"
+	done
+	test -w /dev/kvm || fatal "cannot write /dev/kvm"
+	grep -q '[Y1]' /sys/module/kvm_intel/parameters/nested ||
+		fatal "kvm_intel has nested=0"
+}
+
+# images: the guest's disks: disk0, which it boots, is yours; disk1
+# is an empty one, made here
+images()
+{
+	test -f "$img/disk0" || fatal "no $img/disk0, the disk to boot"
+	test -f "$img/disk1" || truncate -s 24G "$img/disk1"
+}

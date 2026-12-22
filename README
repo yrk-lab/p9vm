@@ -63,6 +63,9 @@ An instance made before this boots without the host dirs: copy
 lib/termrc to cfg/name, and for 9front set kernel and rootfs in its
 vm as lib/9front does (or del it and make it again).
 
+vmx/ has the tests of 9front's vmx(1), which run a guest in a machine:
+vmx/README.
+
 Example:
 
 	bin/setup

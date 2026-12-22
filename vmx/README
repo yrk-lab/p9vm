@@ -1,0 +1,80 @@
+vmx - tests of 9front's vmx(1) and its driver, in a machine
+
+vmx runs a guest with Intel's VT-x.  A bug in its driver can stop
+the host, so it is tried here first: the host is a p9vm machine
+under KVM, on a kernel and a vmx just built, and the guest runs in
+that.
+
+	fw		build SeaBIOS and its video ROM into out/
+	build		build the kernel and vmx into out/, from the
+			fork's branch next (ref=branch, or src=/tree
+			for a tree of yours)
+	test [name ...]	run tests (cr8 and boot if none is named)
+	win		boot the disks in img/ and leave them running
+	shot [f.png]	the machine's screen
+	stop		turn the machine off
+
+From nothing:
+
+	bin/setup && vmx/fw && vmx/build && vmx/test
+
+The tests:
+
+	cr8	a 64-bit guest writes CR8, the interrupt priority;
+		it must not become the host's, whose interrupts
+		would stop
+	boot	the kernel under test boots as its own guest
+	stress	vmx is started and killed rounds=12 times while
+		img/disk0 loads; the host's memory must not change
+		and its interrupts must go on
+
+What the host needs
+
+	An Intel processor with VT-x, EPT, VPID and unrestricted
+	guest (from about 2010): the words vmx, ept, vpid and
+	unrestricted_guest in Linux's /proc/cpuinfo.  AMD's SVM is
+	something else, and emulation (TCG) has no VT-x.
+
+	Linux with /dev/kvm and kvm_intel's nested=1, the default.
+	In a VM, one that passes VT-x on: WSL 2 on Windows 11, or
+	Hyper-V as below.  WSL 2 on Windows 10 does not.
+
+	qemu-system-x86, git, gcc, make, python3 and socat.  The
+	machine takes 3 GB (mem=) and 4 processors (cpus=), just
+	enough for a guest of 2 GB (gmem=).
+
+	The root: bin/setup's, or the published image's, as p9vm's
+	README says under Windows.
+
+GitHub's free Linux machines will do when they are Intel, about
+half of them: .github/workflows/vmx.yml.
+
+The guest's disks are img/disk0, which it boots, and img/disk1,
+made empty if it is not there; img=/dir says where else.  They are
+raw images.  A guest writes to them: keep the original elsewhere.
+g/disk.S is a boot sector that only reads, for where there is no
+system to install:
+
+	gcc -m32 -nostdlib -static -no-pie -Wl,-Ttext=0x7c00 \
+		-Wl,--build-id=none -Wl,--oformat=binary \
+		-o vmx/img/disk0 vmx/g/disk.S
+
+Hyper-V
+
+On Windows 10 Pro or 11 Pro with Hyper-V on, an Intel processor and
+QEMU for Windows (for its qemu-img), hyperv.ps1 makes a Linux VM with
+all of the above.  As administrator, in PowerShell:
+
+	.\hyperv.ps1 -key (Get-Content $HOME\.ssh\id_ed25519.pub)
+
+It takes 4 GB of memory while it runs, and does not start with
+Windows: Start-VM vmx.  Then, from Windows:
+
+	ssh vmx@vmx.mshome.net
+	git clone https://github.com/yrk-lab/p9vm && cd p9vm
+	bin/setup && vmx/fw && vmx/build && vmx/test
+
+After a run, out/run has the console, the script's log, vmx.err
+(what vmx said) and, from win, ints: the interrupt counts of each
+processor every 5 s.  A count that stands still is a processor whose
+interrupts a guest has blocked; no new lines, a host that hangs.

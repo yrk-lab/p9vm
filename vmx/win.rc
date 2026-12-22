@@ -1,0 +1,12 @@
+#!/bin/rc
+# win.rc: boot the disks in img, until the guest or the user ends it;
+# interrupt counts go to out/run/ints every 5 s
+. vmx/lib.rc
+if(~ $#gmem 0) gmem=2G
+screen
+@{while() {
+	echo `{date | awk '{print $4}'} `{awk '{print $3}' /dev/sysstat} >>$run/ints
+	sleep 5
+}} &
+win </dev/null >/dev/null >>[2]$run/vmx.err
+echo vmx: $status

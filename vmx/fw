@@ -1,0 +1,27 @@
+#!/bin/bash
+# fw: SeaBIOS for vmx's guests, from source, into out/: bios.bin, and
+# vga.bin, the option ROM for vmx's graphics (PCI 1234:1111)
+. "$(dirname "$0")/fns"
+rev=28aa46349b97ef0ebf742ae4fb9f9fad03578670
+url=${url:-https://github.com/coreboot/seabios}
+t=$(mktemp -d) || exit
+trap 'rm -rf "$t"' EXIT
+git clone -q "$url" "$t/s" && cd "$t/s" && git checkout -q $rev || exit
+
+# make rom CONFIG...: build it, and copy the ROM out
+rom()
+{
+	local rom=$1 to=$2
+	shift 2
+	make -s distclean &&
+		printf '%s\n' CONFIG_QEMU=y CONFIG_DEBUG_SERIAL=y "$@" >.config &&
+		make -s olddefconfig >"$t/log" 2>&1 &&
+		make -s -j"$(nproc)" >"$t/log" 2>&1 &&
+		cp "out/$rom" "$out/$to" && echo "$to: ok" ||
+		{ tail "$t/log" >&2; fatal "$to"; }
+}
+# no MP table: vmx has the ACPI tables, and the table SeaBIOS makes
+# describes QEMU's machine
+rom bios.bin bios.bin CONFIG_MPTABLE=n
+rom vgabios.bin vga.bin CONFIG_VGA_BOCHS=y CONFIG_OVERRIDE_PCI_ID=y \
+	CONFIG_VGA_VID=0x1234 CONFIG_VGA_DID=0x1111

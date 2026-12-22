@@ -1,0 +1,4 @@
+#!/bin/bash
+# stop: turn the machine off
+. "$(dirname "$0")/fns"
+echo quit | socat - "UNIX-CONNECT:$out/run/mon" >/dev/null

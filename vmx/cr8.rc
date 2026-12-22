@@ -1,0 +1,16 @@
+#!/bin/rc
+# cr8.rc: a 64-bit guest writes CR8; its value must be the guest's
+# own, and the host's interrupts must go on
+. vmx/lib.rc
+s=`{stuck}
+if(! ~ $#s 0)
+	exit 'interrupts stuck before: cpu '^$"s
+$out/vmx -M 32M $out/cr8.bin </dev/null >[2=1] &
+sleep 6
+s=`{stuck}
+if(! ~ $#s 0)
+	exit 'guest blocked interrupts: cpu '^$"s
+if(! ~ `{guests} 0)
+	exit 'guest hangs: wrong CR8 read'
+echo cr8: ok
+exit ''

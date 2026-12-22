@@ -1,0 +1,37 @@
+#!/bin/rc
+# stress.rc: start and kill vmx $rounds times while its guest loads,
+# with an eye on the host's memory and interrupts
+. vmx/lib.rc
+if(~ $#rounds 0) rounds=12
+if(~ $#gmem 0) gmem=2G
+screen
+ramfs -m /n/rf
+dd -if /dev/random -of /n/rf/a -bs 65536 -count 1024 >[2]/dev/null
+s=`{md5sum </n/rf/a}
+for(r in `{seq $rounds}){
+	@{rfork s; win </dev/null >/dev/null >>[2]$run/vmx.err} &
+	sleep 25
+	n=`{guests}
+	cp /n/rf/a /n/rf/b
+	t=`{md5sum </n/rf/b}
+	if(! ~ $t $s)
+		exit 'memory changed in round '^$r
+	if(~ $n 0)
+		exit 'vmx gone in round '^$r
+	kill vmx | rc
+	# a guest's 2 GB take a while to come back
+	w=()
+	while(! ~ `{guests} 0){
+		if(~ $#w 30)
+			exit 'round '^$r^': vmx does not die'
+		w=($w 1)
+		sleep 1
+	}
+	sleep 2
+	t=`{stuck}
+	if(! ~ $#t 0)
+		exit 'round '^$r^': interrupts stuck: cpu '^$"t
+	echo round $r: $n procs, gone in $#w s, `{grep user /dev/swap}
+}
+echo stress: ok
+exit ''

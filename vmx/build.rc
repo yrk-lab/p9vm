@@ -1,0 +1,35 @@
+#!/bin/rc
+# build.rc: the kernel and vmx from the tree /mnt/host/src, run by
+# build.  The root keeps its own headers and libraries: the tree's
+# are bound over them.  Objects stay in the tree, so the next build
+# only makes what changed.
+rfork ne
+src=/mnt/host/src
+out=/mnt/host/vmx/out
+L=/$objtype/lib
+
+fn quiet { grep -v '^([0-9a-z]c|[0-9]a|[0-9]l|ar|a - |r - )' }
+
+if(! test -d $out/lib){
+	mkdir $out/lib
+	for(l in libc libdraw libmemdraw libmemlayer)
+		cp $L/$l.a $out/lib
+}
+bind -b $out/lib $L
+bind -b $src/sys/include /sys/include
+bind -b $src/$objtype/include /$objtype/include
+bind -a $src/lib /lib
+
+for(l in libc libdraw libmemdraw libmemlayer){
+	cd $src/sys/src/$l
+	mk install >[2=1] | quiet
+}
+cd $src/sys/src/cmd/vmx
+mk >[2=1] | quiet
+cp 6.out $out/vmx || exit vmx
+echo vmx: ok
+cd $src/sys/src/9/pc64
+mk 'CONF=pc64' >[2=1] | quiet
+cp 9pc64 $out/9pc64 || exit kernel
+echo kernel: ok
+exit ''

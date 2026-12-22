@@ -1,0 +1,7 @@
+#!/bin/bash
+# shot: the machine's screen as a picture
+# usage: shot [file.png]
+. "$(dirname "$0")/fns"
+f=$(realpath -m "${1:-$out/shot.png}")
+echo "screendump $f -f png" | socat - "UNIX-CONNECT:$out/run/mon" >/dev/null &&
+	sleep 1 && test -s "$f" && echo "$f"

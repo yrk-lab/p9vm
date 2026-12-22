@@ -1,0 +1,20 @@
+#!/bin/bash
+# build: 9front's kernel and vmx from $src, in a machine, into out/
+# usage: [src=/tree] [ref=branch] build
+. "$(dirname "$0")/fns"
+if test -z "$src"
+then
+	src=$dir/src
+	if test -d "$src/.git"
+	then
+		git -C "$src" fetch -q --depth 1 origin "$ref" &&
+			git -C "$src" checkout -q --detach FETCH_HEAD
+	else
+		git clone -q --depth 1 --filter=blob:none --sparse \
+			-b "$ref" "$repo" "$src" &&
+			git -C "$src" sparse-checkout set $trees
+	fi || exit
+fi
+git -C "$src" log -1 --format='%h %s' 2>/dev/null
+rm -f "$dir/out/9pc64" "$dir/out/vmx"
+kernel=$here/kern/9front/9pc64 machine build.rc

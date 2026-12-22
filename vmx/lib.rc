@@ -1,0 +1,49 @@
+# lib.rc: sourced by the tests, run in the machine
+rfork e
+out=/mnt/host/vmx/out
+run=/mnt/host/out
+img=/mnt/host/img
+bind -a '#X' /dev
+
+# what a guest with a screen needs: a keyboard, a display, a mouse
+fn screen {
+	if(! test -e /srv/cons){
+		bind -a '#b' /dev
+		aux/kbdfs -q -s cons /dev/scancode
+	}
+	mount -b /srv/cons /dev
+	bind -a '#v' /dev
+	echo type virtio >/dev/vgactl
+	echo size 1024x768x32 x8r8g8b8 >/dev/vgactl
+	echo linear 3145728 0 >/dev/vgactl
+	echo drawinit >/dev/vgactl
+	echo hwgc soft >/dev/vgactl
+	bind -a '#i' /dev
+	bind -a '#m' /dev
+}
+
+# win [args]: vmx with the disks in img, SeaBIOS and a screen
+fn win {
+	$out/vmx -v vesa:1024x768 -c /dev/null,/dev/null -H -M $gmem \
+		-d ide:$img/disk0 -d ide:$img/disk1 \
+		-f 'pci1234,1111.rom='^$out/vga.bin -b $out/bios.bin $*
+}
+
+# guests: how many vmx run, and slots of #X in use
+fn guests { ps | grep -c ' vmx$' }
+
+# stuck: the processors whose interrupt count stands still for 3 s: a
+# guest has blocked their interrupts
+fn stuck {
+	a=`{awk '{print $3}' /dev/sysstat}
+	sleep 3
+	b=`{awk '{print $3}' /dev/sysstat}
+	n=0
+	while(! ~ $#a 0){
+		if(~ $a(1) $b(1))
+			echo $n
+		n=`{echo $n+1 | hoc}
+		a=$a(2-)
+		b=$b(2-)
+	}
+}

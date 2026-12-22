@@ -1,0 +1,13 @@
+#!/bin/bash
+# win: boot the disks in $img in vmx, in the machine, in the
+# background; shot takes its picture, stop ends it
+# usage: win [gmem=2G]
+. "$(dirname "$0")/fns"
+vtx
+images
+rm -f "$out/run/ints" "$out/run/vmx.err"
+qemu="-vga none -device virtio-vga" timeout=${timeout:-86400} \
+	machine win.rc keep=1 "$@" >"$out/win.log" 2>&1 &
+sleep 1
+kill -0 $! 2>/dev/null || { cat "$out/win.log" >&2; exit 1; }
+echo "started; $out/run has the console, vmx.err and ints"

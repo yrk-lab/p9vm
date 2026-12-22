@@ -1,0 +1,19 @@
+#!/bin/rc
+# boot.rc: the kernel under test, as the guest, up to its question
+# for a root
+. vmx/lib.rc
+echo 'console=0
+*acpi=0
+user=glenda' >/tmp/ini
+>/tmp/com
+$out/vmx -M 512M -c /dev/null,/tmp/com -m /tmp/ini $out/9pc64 </dev/null >[2=1] &
+for(i in `{seq 60}){
+	if(grep -s bootargs /tmp/com){
+		echo boot: ok
+		kill vmx | rc
+		exit ''
+	}
+	sleep 1
+}
+cat /tmp/com
+exit 'no bootargs prompt in 60 s'
