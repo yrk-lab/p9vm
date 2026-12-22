@@ -33,6 +33,8 @@ for(l in libc libdraw libmemdraw libmemlayer){
 	make install
 }
 cd $src/sys/src/cmd/vmx
+# its mkfile does not know the libraries: link it every time
+rm -f 6.out
 make
 cp 6.out $out/vmx || exit vmx
 echo vmx: ok
