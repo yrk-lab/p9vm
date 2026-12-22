@@ -73,6 +73,7 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         sys: [9front, 9legacy]
     steps:
@@ -87,7 +88,14 @@ jobs:
           docker build --build-arg sys=$sys -t p9vm-tools .
           printf 'FROM p9vm-tools\nCOPY . /9\n' |
             docker build -t ghcr.io/yrk-lab/p9vm:$sys -f - $sys
-          docker push ghcr.io/yrk-lab/p9vm:$sys
+          # the registry fails a push now and then ("unknown blob");
+          # another push sends only what it lacks
+          for i in 1 2 3
+          do
+            docker push ghcr.io/yrk-lab/p9vm:$sys && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
 
   # the published image as a job's container, as another project's CI
   # would use it: the checkout is /vm/src
