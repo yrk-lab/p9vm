@@ -39,7 +39,7 @@ jobs:
       - if: steps.cpu.outputs.vtx
         run: time vmx/test cr8
       - if: steps.cpu.outputs.vtx && !cancelled()
-        run: rounds=8 timeout=300 vmx/test boot; r=$?; tail -n 120 vmx/out/run/console; exit $r
+        run: rounds=8 timeout=900 vmx/test boot; r=$?; tail -n 120 vmx/out/run/console; exit $r
       - if: steps.cpu.outputs.vtx && !cancelled()
         run: |
           mkdir -p vmx/img

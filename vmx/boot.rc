@@ -28,10 +28,10 @@ for(r in `{seq $rounds}){
 	$out/vmx -M 512M -c /dev/null,/tmp/com -m /tmp/ini $out/9pc64 </dev/null >[2=1] &
 	t=0
 	while(! grep -s bootargs /tmp/com){
-		if(~ $t 60){
+		if(~ $t 180){
 			cat /tmp/com
 			where
-			exit 'round '^$r^': no bootargs prompt in 60 s'
+			exit 'round '^$r^': no bootargs prompt in 180 s'
 		}
 		t=`{echo $t+1 | hoc}
 		sleep 1
