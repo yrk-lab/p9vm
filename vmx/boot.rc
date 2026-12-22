@@ -1,19 +1,44 @@
 #!/bin/rc
 # boot.rc: the kernel under test, as the guest, up to its question
-# for a root
+# for a root, $rounds times
 . vmx/lib.rc
+if(~ $#rounds 0) rounds=1
+
+# where: what the guest is doing, twice
+fn where {
+	for(i in 1 2){
+		for(n in `{ls -p '#X' | grep '^[0-9]'}){
+			d='#X/'^$n
+			echo $d `{cat $d/status}
+			pc=`{awk '$1=="pc"{print $2}' $d/regs}
+			echo 'print(fmt('^$pc^', ''a''), "\n")' |
+				acid $out/9pc64 >[2]/dev/null | grep '[+]'
+			cat $d/regs
+		}
+		sleep 1
+	}
+}
+
 echo 'console=0
 *acpi=0
 user=glenda' >/tmp/ini
->/tmp/com
-$out/vmx -M 512M -c /dev/null,/tmp/com -m /tmp/ini $out/9pc64 </dev/null >[2=1] &
-for(i in `{seq 60}){
-	if(grep -s bootargs /tmp/com){
-		echo boot: ok
-		kill vmx | rc
-		exit ''
+for(r in `{seq $rounds}){
+	>/tmp/com
+	$out/vmx -M 512M -c /dev/null,/tmp/com -m /tmp/ini $out/9pc64 </dev/null >[2=1] &
+	t=0
+	while(! grep -s bootargs /tmp/com){
+		if(~ $t 60){
+			cat /tmp/com
+			where
+			exit 'round '^$r^': no bootargs prompt in 60 s'
+		}
+		t=`{echo $t+1 | hoc}
+		sleep 1
 	}
-	sleep 1
+	kill vmx | rc
+	while(! ~ `{guests} 0)
+		sleep 1
+	echo round $r: $t s
 }
-cat /tmp/com
-exit 'no bootargs prompt in 60 s'
+echo boot: ok
+exit ''

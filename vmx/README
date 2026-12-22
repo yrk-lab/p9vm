@@ -23,7 +23,8 @@ The tests:
 	cr8	a 64-bit guest writes CR8, the interrupt priority;
 		it must not become the host's, whose interrupts
 		would stop
-	boot	the kernel under test boots as its own guest
+	boot	the kernel under test boots as its own guest,
+		rounds=1 times; if it hangs, where, and its registers
 	stress	vmx is started and killed rounds=12 times while
 		img/disk0 loads; the host's memory must not change
 		and its interrupts must go on
