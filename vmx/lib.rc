@@ -9,7 +9,7 @@ bind -a '#X' /dev
 fn screen {
 	if(! test -e /srv/cons){
 		bind -a '#b' /dev
-		aux/kbdfs -q -s cons /dev/scancode
+		aux/kbdfs -q -s cons
 	}
 	mount -b /srv/cons /dev
 	bind -a '#v' /dev

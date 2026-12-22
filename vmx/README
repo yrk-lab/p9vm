@@ -12,6 +12,7 @@ that.
 	test [name ...]	run tests (cr8 and boot if none is named)
 	win		boot the disks in img/ and leave them running
 	shot [f.png]	the machine's screen
+	key name ...	press keys (QEMU's names: down ret a)
 	stop		turn the machine off
 
 From nothing:

@@ -1,0 +1,9 @@
+#!/bin/bash
+# key: type at the guest, by QEMU's names for keys
+# usage: key name ...	(down ret a ctrl-alt-delete)
+. "$(dirname "$0")/fns"
+for k
+do
+	echo "sendkey $k" | socat - "UNIX-CONNECT:$out/run/mon" >/dev/null || exit
+	sleep .3
+done
