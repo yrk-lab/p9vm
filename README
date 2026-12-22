@@ -271,7 +271,11 @@ kernel whose vgavirtio.c sleeps on the interrupt (9front draw3d-m5)
 is slower under WHPX, a test frame 23 ms against 3, and turns virgl
 off.  A program that wants /dev/kbd needs mount -b /srv/cons /dev,
 and a kernel built with its own tree's aux/kbdfs, as bootrc gives it
--b.  This QEMU takes venus=on (Vulkan), but the DLL has no Vulkan code
+-b.  These were taken
+over Remote Desktop.  There a program that waits for the refresh gets
+32 frames a second, but QEMU's window does not wait: showing a frame
+costs it 1.4 ms, 0.2 minimised, and GLQuake and teapot3d ran no faster
+with the window minimised.  Not compared with a local screen.  This QEMU takes venus=on (Vulkan), but the DLL has no Vulkan code
 in it, so Venus has nothing to run on; not tried with a guest.
 
 What else Windows hosts showed: wslc's --gpus all gives /dev/dxg
