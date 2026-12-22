@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Fix reading pictures back on Windows GL drivers that refuse
+glReadnPixels on a framebuffer never checked (GL error 1282).
+
+virglrenderer makes a framebuffer for each read and does not check it.
+Its call just before the read, glClampColor(GL_CLAMP_READ_COLOR, GL_FALSE),
+is made glCheckFramebufferStatus(GL_FRAMEBUFFER) in a copy of the DLL.
+
+usage: virglfix libvirglrenderer-1.dll new.dll
+"""
+import re, struct, sys
+
+def main(src, dst):
+	b = bytearray(open(src, 'rb').read())
+	u16 = lambda o: struct.unpack_from('<H', b, o)[0]
+	u32 = lambda o: struct.unpack_from('<I', b, o)[0]
+	u64 = lambda o: struct.unpack_from('<Q', b, o)[0]
+	pe = u32(0x3c)
+	if b[pe:pe+4] != b'PE\0\0' or u16(pe+24) != 0x20b:
+		sys.exit('not a 64-bit DLL')
+	sec = []
+	o = pe+24+u16(pe+20)
+	for i in range(u16(pe+6)):
+		vs, va, rs, ro = struct.unpack_from('<IIII', b, o+40*i+8)
+		sec.append((va, max(vs, rs), ro, rs, u32(o+40*i+36)))
+	def off(rva):
+		for va, vs, ro, rs, fl in sec:
+			if va <= rva < va+vs:
+				return rva-va+ro
+		sys.exit('bad address %x' % rva)
+	def name(o):
+		return bytes(b[o:b.index(0, o)]).decode('latin1')
+	slot = {}
+	d = off(u32(pe+24+112+8))
+	while u32(d+12):
+		names, iat = off(u32(d) or u32(d+16)), u32(d+16)
+		i = 0
+		while u64(names+8*i):
+			if not u64(names+8*i)>>63:
+				slot[name(off(u64(names+8*i))+2)] = iat+8*i
+			i += 1
+		d += 20
+	old, new = slot.get('epoxy_glClampColor'), slot.get('epoxy_glCheckFramebufferStatus')
+	if old is None or new is None:
+		sys.exit('the DLL does not import both functions')
+	hits = []
+	for va, vs, ro, rs, fl in sec:
+		if not fl & 0x20000000:
+			continue
+		for m in re.finditer(re.escape(b'\xb9\x1c\x89\0\0'), b[ro:ro+rs]):
+			p = ro+m.start()
+			for q in range(p-24, p+24):	# REX.W mov r64, [rip+disp] of the old slot
+				if b[q] in (0x48, 0x4c) and b[q+1] == 0x8b and b[q+2]&0xc7 == 5 \
+				and (q-ro+va+7+struct.unpack_from('<i', b, q+3)[0]) == old:
+					hits.append((p, q, q-ro+va))
+	if len(hits) != 1:
+		sys.exit('found %d places to change, want 1' % len(hits))
+	p, q, rva = hits[0]
+	print('at', hex(rva), bytes(b[min(p,q)-8:max(p,q)+16]).hex(' '))
+	struct.pack_into('<I', b, p+1, 0x8d40)
+	struct.pack_into('<i', b, q+3, new-(rva+7))
+	print('to', hex(rva), bytes(b[min(p,q)-8:max(p,q)+16]).hex(' '))
+	open(dst, 'wb').write(b)
+
+if len(sys.argv) != 3:
+	sys.exit(__doc__)
+main(*sys.argv[1:])

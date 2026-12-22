@@ -242,6 +242,38 @@ The machine's own address refuses at once: it answers vmsh in 11 s
 instead of 87.  A listener on 5356 that only closes is worse:
 bootrc then asks for a secstore password.
 
+The host's GPU (virgl) works there too, for kernels with
+vgavirtio.c and virgltri.c, but not with egl-headless: QEMU for
+Windows needs a window, -display sdl,gl=on.  AMD's OpenGL driver
+refuses glReadnPixels on a framebuffer no one has checked (error
+1282), and virglrenderer reads pictures back that way, so the kernel
+says "virgl: off: coverage has gaps".  bin/virglfix writes a copy of
+QEMU's libvirglrenderer-1.dll that checks first.  Leave the installed
+QEMU as it is and run a copy, from a WSL distro:
+
+	q=/mnt/c/Users/ME/qemu-virgl
+	mkdir $q
+	cp /mnt/c/Program\ Files/qemu/{*.dll,qemu-system-x86_64.exe} $q/
+	bin/virglfix /mnt/c/Program\ Files/qemu/libvirglrenderer-1.dll \
+		$q/libvirglrenderer-1.dll
+	winqemu=$q/qemu-system-x86_64.exe args='mouseport=ps2' \
+	qemu='-L C:\PROGRA~1\qemu\share -vga none
+		-device virtio-gpu-gl-pci -display sdl,gl=on' \
+		bin/run NAME out/X.rc
+
+X.rc sets the screen with aux/vga -m xga -l 1024x768x32.  Then
+/dev/kmesg says "virgl: coverage exact ... on"; args='*virgl=0' is
+the same machine with memdraw.  On an FX-8350 with a Radeon HD 7950
+draw3d's teapot3d -g 1024x768 takes 82 to 85 ms a frame, 126 to 127
+with memdraw; at 640x480 the two are alike, as is GLQuake (8 fps):
+the processor and the round trips to the host take the time.  A
+kernel whose vgavirtio.c sleeps on the interrupt (9front draw3d-m5)
+is slower under WHPX, a test frame 23 ms against 3, and turns virgl
+off.  A program that wants /dev/kbd needs mount -b /srv/cons /dev,
+and a kernel built with its own tree's aux/kbdfs, as bootrc gives it
+-b.  This QEMU takes venus=on (Vulkan), but the DLL has no Vulkan code
+in it, so Venus has nothing to run on; not tried with a guest.
+
 What else Windows hosts showed: wslc's --gpus all gives /dev/dxg
 and /usr/lib/wsl as in a WSL distro; -v takes Windows paths and
 \\wsl.localhost\distro\... paths; the Windows host is
