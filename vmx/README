@@ -67,8 +67,9 @@ all of the above.  As administrator, in PowerShell:
 
 	.\hyperv.ps1 -key (Get-Content $HOME\.ssh\id_ed25519.pub)
 
-It takes 4 GB of memory while it runs, and does not start with
-Windows: Start-VM vmx.  Then, from Windows:
+It takes 4 GB of memory while it runs (-mem 3.5GB where that does not
+fit; then mem=2800M for the machine and gmem=1600M for its guest),
+and does not start with Windows: Start-VM vmx.  Then, from Windows:
 
 	ssh vmx@vmx.mshome.net
 	git clone https://github.com/yrk-lab/p9vm && cd p9vm

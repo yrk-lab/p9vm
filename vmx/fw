@@ -16,7 +16,7 @@ rom()
 	make -s distclean &&
 		printf '%s\n' CONFIG_QEMU=y CONFIG_DEBUG_SERIAL=y "$@" >.config &&
 		make -s olddefconfig >"$t/log" 2>&1 &&
-		make -s -j"$(nproc)" >"$t/log" 2>&1 &&
+		make -s PYTHON=python3 -j"$(nproc)" >"$t/log" 2>&1 &&
 		cp "out/$rom" "$out/$to" && echo "$to: ok" ||
 		{ tail "$t/log" >&2; fatal "$to"; }
 }

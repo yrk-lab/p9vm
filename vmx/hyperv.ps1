@@ -38,9 +38,12 @@ Resize-VHD "$dir\root.vhdx" -SizeBytes $disk
 
 # cloud-init reads its settings from a volume called CIDATA
 New-VHD "$dir\seed.vhdx" -SizeBytes 64MB -Dynamic | Out-Null
-$vol = Mount-VHD "$dir\seed.vhdx" -Passthru | Initialize-Disk -PartitionStyle MBR -PassThru |
-	New-Partition -UseMaximumSize -AssignDriveLetter |
-	Format-Volume -FileSystem FAT32 -NewFileSystemLabel CIDATA -Confirm:$false
+# the letter comes last: Explorer offers to format a drive that is not yet
+$part = Mount-VHD "$dir\seed.vhdx" -Passthru | Initialize-Disk -PartitionStyle MBR -PassThru |
+	New-Partition -UseMaximumSize
+$part | Format-Volume -FileSystem FAT32 -NewFileSystemLabel CIDATA -Confirm:$false | Out-Null
+$part | Add-PartitionAccessPath -AssignDriveLetter
+$letter = ($part | Get-Partition).DriveLetter
 $user = @"
 #cloud-config
 hostname: $name
@@ -66,7 +69,7 @@ runcmd:
   - [chmod, '666', /dev/kvm]
 "@
 $utf8 = New-Object Text.UTF8Encoding $false
-$d = "$($vol.DriveLetter):\"
+$d = "${letter}:\"
 [IO.File]::WriteAllText("${d}user-data", ($user -replace "`r", '') + "`n", $utf8)
 [IO.File]::WriteAllText("${d}meta-data", "instance-id: $name-1`nlocal-hostname: $name`n", $utf8)
 Dismount-VHD "$dir\seed.vhdx"
