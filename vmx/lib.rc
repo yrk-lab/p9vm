@@ -47,3 +47,27 @@ fn stuck {
 		b=$b(2-)
 	}
 }
+
+# used: pages in use by processes
+fn used { awk '/ user$/{split($1, a, "/"); print a[1]}' /dev/swap }
+
+# gone base: wait for a killed vmx, and for its guest's memory; base is
+# what used said before.  A guest's 2 GB take a while to come back.
+fn gone {
+	w=0
+	while(! ~ `{guests} 0 || test `{used} -gt `{echo $1+25000 | hoc}){
+		if(~ $w 30){
+			echo $1 pages in use before, `{used} after
+			ps | grep vmx
+			for(d in '#X' '#g')
+				ls -l $d
+			for(n in `{ls -p '#g'})
+				cat '#g/'^$n^/ctl
+			for(n in `{ls -p '#X' | grep '^[0-9]'})
+				cat '#X/'^$n^/status
+			exit 'vmx or its memory stays'
+		}
+		w=`{echo $w+1 | hoc}
+		sleep 1
+	}
+}

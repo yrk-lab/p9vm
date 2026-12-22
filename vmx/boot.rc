@@ -24,6 +24,7 @@ echo 'console=0
 user=glenda' >/tmp/ini
 for(r in `{seq $rounds}){
 	>/tmp/com
+	u=`{used}
 	$out/vmx -M 512M -c /dev/null,/tmp/com -m /tmp/ini $out/9pc64 </dev/null >[2=1] &
 	t=0
 	while(! grep -s bootargs /tmp/com){
@@ -36,9 +37,8 @@ for(r in `{seq $rounds}){
 		sleep 1
 	}
 	kill vmx | rc
-	while(! ~ `{guests} 0)
-		sleep 1
-	echo round $r: $t s
+	gone $u
+	echo round $r: $t s, gone in $w s
 }
 echo boot: ok
 exit ''
