@@ -7,4 +7,7 @@ inst "$1" || fatal "no instance $1"
 . "$c/vm"
 shift
 [ $# = 0 ] || exec <<< "$*"
-exec nc -N 127.0.0.1 "$vmsh"
+winqemu || exec nc -N 127.0.0.1 "$vmsh"
+# the port is Windows', which WSL's loopback does not reach
+exec "${winps:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}" \
+	-NoProfile -Command "\$port=$vmsh; $(cat "$here/lib/nc.ps1")"

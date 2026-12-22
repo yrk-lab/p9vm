@@ -20,9 +20,17 @@ if(! test -e /net/dns)
 # boot), each on /mnt/host/tag
 ramfs -m /mnt/host
 n=()
+# QEMU for Windows has no virtio-9p: an address each, for u9fs
+if(! ~ $#hostaddrs 0)
+	hostaddrs=`{echo $hostaddrs | sed 's/,/ /g'}
 for(t in `{echo $hosttags | sed 's/,/ /g'}){
 	mkdir /mnt/host/$t
-	mount -c '#9/'^$#n /mnt/host/$t
+	if(~ $#hostaddrs 0)
+		mount -c '#9/'^$#n /mnt/host/$t
+	if not{
+		srv -q tcp!$hostaddrs(1)^!564 host.$t && mount -c /srv/host.$t /mnt/host/$t
+		hostaddrs=$hostaddrs(2-)
+	}
 	n=($n 1)
 }
 aux/listen1 -t tcp!*!17019 /bin/rc &

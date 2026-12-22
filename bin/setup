@@ -13,7 +13,7 @@ then
 		tmp=$(mktemp -d) &&
 			git clone -q --depth=1 --filter=blob:none --sparse "$repo" "$tmp" &&
 			git -C "$tmp" sparse-checkout set "$dir" &&
-			make -C "$tmp/$dir" CFLAGS="$flags" >/dev/null &&
+			make -C "$tmp/$dir" CFLAGS="$flags" LDFLAGS="$u9fsldflags" >/dev/null &&
 			cp "$tmp/$dir/u9fs" "$here/u9fs" &&
 			rm -rf "$tmp"
 	} || exit

@@ -4,6 +4,15 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 fatal() { echo "${0##*/}: $*" >&2; exit 1; }
 usage() { echo "usage: ${0##*/} $*" >&2; exit 2; }
 
+# winqemu: true in a WSL distro without KVM (Windows 10 gives it none)
+# on a host with QEMU for Windows, which has Windows' hypervisor, WHPX;
+# whpx=0 says no
+winqemu=${winqemu:-/mnt/c/Program Files/qemu/qemu-system-x86_64.exe}
+winqemu()
+{
+	[ "$whpx" != 0 ] && ! grep -Eqw 'vmx|svm' /proc/cpuinfo && test -x "$winqemu"
+}
+
 # inst name: the instance's directory c and its root (in $root, or
 # a root here); false if there is none
 inst()

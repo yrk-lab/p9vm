@@ -205,17 +205,32 @@ it.  Windows 10 22H2 did not, on Intel or AMD, with WSL 3.0.5
 (dmesg: "Hyper-V: Nested features: 0x0"; microsoft/WSL issue
 40735): such a host runs the images, emulated.
 
-Such a host still has Windows' own hypervisor platform: QEMU for
-Windows (11.2 from winget), outside any container, with -accel
-whpx -cpu max ran the awk loop in 0.27 to 0.30 s on Windows 10,
-Intel and AMD alike, with the Windows Hypervisor Platform feature
-on.  On AMD it warns about performance monitoring features and
-register 00002095; neither matters.  That QEMU has no virtio-9p,
-so the machine's root comes over TCP from u9fs, as 9legacy's does,
-and the host dirs with it; u9fs can run in a container, its port
-published.
+Such a host still has Windows' own hypervisor platform, WHPX, and
+QEMU for Windows (11.2 from winget) uses it: the awk loop takes 0.27
+to 0.30 s on Windows 10, Intel and AMD alike, with the Windows
+Hypervisor Platform feature on.  In a WSL distro without vmx or svm,
+bin/run starts that QEMU, if it is in C:\Program Files\qemu
+(winqemu= says where else; whpx=0 says not to), and vmsh reaches its
+port through PowerShell.  All else is as on Linux: names, vm files,
+host dirs, output, exit status.  That QEMU has no virtio-9p, so the
+root and each host dir come over TCP from a u9fs of their own, behind
+systemd-socket-activate on WSL's loopback, at 10.0.2.100 up in the
+machine.  A boot to the script takes 12 s and a 9front pc64 kernel
+builds in 13.5 s (4 processors, an FX-8350); a host dir reads 7.5
+MB/s and writes 3.5, so build in /tmp and copy the result out.  On
+AMD it warns about performance monitoring features and register
+00002095; neither matters.
 
-Give such a boot auth=10.0.2.15 too, as bin/boot does.  With auth
+The distro needs podman but no compiler and no sudo: the root and
+u9fs come from the image.  In a clone of this tree:
+
+	podman create --name r ghcr.io/yrk-lab/p9vm:9front
+	podman export r | tar x --no-same-owner 9 p9vm/u9fs
+	podman rm r
+	mv 9 9front; mv p9vm/u9fs .; rmdir p9vm; chmod -R u+w 9front
+	bin/setup 9front
+
+Such a boot needs auth=10.0.2.15, which bin/boot gives it.  With auth
 unset it is fs, and with auth the host, 10.0.2.2, it is just as
 bad: QEMU's user network on Windows never refuses a guest's
 connection to a closed host port, so bootrc's dial of secstore at

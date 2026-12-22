@@ -8,13 +8,43 @@
 		rm -f "$out/log" "$out/status" "$out/console"
 } || exit
 
+# QEMU for Windows has no virtio-9p, and cannot run u9fs: each tree is
+# a u9fs behind a listener on WSL's loopback, which Windows' reaches,
+# and an address on QEMU's network, 10.0.2.100 up, port 564
+win=
+winqemu && win=1
+addrs=
+pids=
+trap 'test -z "$pids" || kill $pids 2>/dev/null' EXIT
+serve()	# n command...: its stdin and stdout are the connection
+{
+	local n=$1 p=$((20000 + (vmsh - 17000) * 16 + $1))
+	shift
+	test -x "$here/u9fs" || fatal "no $here/u9fs: setup u9fs"
+	systemd-socket-activate -l "127.0.0.1:$p" -a --inetd \
+		"$@" >/dev/null 2>&1 &
+	pids="$pids $!"
+	dev="$dev -chardev socket,id=t$n,host=127.0.0.1,port=$p,nodelay=on"
+	net="$net,guestfwd=tcp:10.0.2.$((100 + n)):564-chardev:t$n"
+}
+
 # each host dir, then out, is a virtio-9p device: #9/0, #9/1, ... in
 # the machine, in this order, which hosttags tells termrc
 dev=
 tags=
+net=user,id=n0
 n=0
 for t in $vols out="$out"
 do
+	if test -n "$win"
+	then
+		serve $((n + 1)) unshare -r "$here/u9fs" -a none \
+			-u "$(id -un)" -l "$out/.u9fs$n.log" "${t#*=}"
+		addrs=$addrs${addrs:+,}10.0.2.$((101 + n))
+		tags=$tags${tags:+,}${t%%=*}
+		n=$((n + 1))
+		continue
+	fi
 	dev="$dev -fsdev local,id=h$n,path=${t#*=},security_model=none,multidevs=remap"
 	dev="$dev -device virtio-9p-pci,fsdev=h$n,mount_tag=${t%%=*},disable-legacy=on"
 	tags=$tags${tags:+,}${t%%=*}
@@ -28,10 +58,14 @@ done
 # refuses bootrc's ask for secstore keys at once; an address that does
 # not answer waits out TCP's retries (75 s), and QEMU's host is one on
 # Windows, where its user network never refuses
-net=user,id=n0
 if test -n "$fs"
 then
 	line="nobootprompt=tcp fs=$fs"
+elif test -n "$win"
+then
+	serve 0 unshare -r "$here/u9fs" -a none -u "$(id -un)" \
+		-l "$out/.u9fs.log" "$root"
+	line="nobootprompt=tcp fs=10.0.2.100"
 elif [ "$rootfs" = virtio9p ]
 then
 	dev="$dev -fsdev local,id=r,path=$root,security_model=none,multidevs=remap"
@@ -47,9 +81,20 @@ else
 fi
 line="$line auth=10.0.2.15 console=0 b115200 user=glenda"
 line="$line sysname=$name script=$script hosttags=$tags $args $*"
-timeout "${timeout:-3600}" qemu-system-x86_64 \
-	-accel kvm \
-	-accel tcg \
+q=qemu-system-x86_64
+accel='-accel kvm -accel tcg'
+mon="unix:$out/mon,server=on,wait=off"
+if test -n "$win"
+then
+	q=$winqemu
+	accel='-accel whpx -accel tcg'
+	mon=none
+	kernel=$(wslpath -w "$kernel")
+	line="$line hostaddrs=$addrs"
+	sleep .3	# the listeners
+fi
+timeout "${timeout:-3600}" "$q" \
+	$accel \
 	-cpu max \
 	-m "${mem:-1G}" \
 	-smp "${cpus:-2}" \
@@ -61,7 +106,7 @@ timeout "${timeout:-3600}" qemu-system-x86_64 \
 	-append "$line" \
 	-netdev "$net${fwd:+,$fwd}" \
 	-device "$nic,netdev=n0" \
-	-monitor "unix:$out/mon,server=on,wait=off" \
+	-monitor "$mon" \
 	>"$out/console" 2>&1
 
 cat "$out/log" 2>/dev/null
