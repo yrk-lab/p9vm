@@ -5,6 +5,8 @@ on:
   push:
     paths: ['vmx/**', 'bin/**', 'lib/**', 'kern/**', '.github/workflows/vmx.yml']
   workflow_dispatch:
+    inputs:
+      ref: {description: "branch of the 9front fork", default: next}
 jobs:
   vmx:
     runs-on: ubuntu-24.04
@@ -33,7 +35,7 @@ jobs:
       - if: steps.cpu.outputs.vtx
         run: vmx/fw
       - if: steps.cpu.outputs.vtx
-        run: time vmx/build
+        run: time ref=${{ inputs.ref || 'next' }} vmx/build
       - if: steps.cpu.outputs.vtx
         run: time vmx/test cr8
       - if: steps.cpu.outputs.vtx && !cancelled()
