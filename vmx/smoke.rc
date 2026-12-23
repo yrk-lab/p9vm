@@ -1,0 +1,129 @@
+#!/bin/rc
+# smoke.rc: boot 9front and Alpine Linux in vmx, check their network
+# usage: smoke.rc addr nic [9front|alpine ...]
+#	addr	the router's address on the guests' network, to ping
+#	nic	vmx's -n argument, as #l2/ether2
+# vmx= and kernel= in the environment say what to test, lx= Linux's
+# extra arguments.
+# All files go to a ramfs; no window, no disk, nothing served.
+rfork ne
+ramfs
+if(! test -e /mnt/web/clone) webfs
+if(~ $#vmx 0) vmx=/bin/vmx
+if(~ $#kernel 0) kernel=/amd64/9pc64
+addr=$1
+nic=$2
+shift 2
+if(~ $#* 0) *=(9front alpine)
+mir=dl-cdn.alpinelinux.org/alpine/latest-stable
+nb=$mir/releases/x86_64/netboot
+bad=()
+
+# start name args: a guest, its serial console on a pipe and a file
+fn start {
+	log=/tmp/$1
+	shift
+	>$log
+	mkdir -p /tmp/p
+	bind '#|' /tmp/p
+	{ rfork s; exec $vmx -c /tmp/p/data1,$log $* } </dev/null >$log.err >[2=1] &
+	pid=$apid
+	# hold the pipe open while the guest runs
+	{ while(test -d /proc/$pid) sleep 2 } >/tmp/p/data &
+	sleep 1
+}
+fn stop {
+	echo kill >/proc/$pid/notepg
+	sleep 4
+	if(test -d /proc/$pid){
+		echo '!! vmx still there'
+		bad=($bad stop)
+	}
+	unmount /tmp/p
+}
+fn say { echo $"* >/tmp/p/data }
+
+# await pattern seconds: until the console shows it
+fn await {
+	t=0
+	while(! grep -s $1 $log && ! ~ $t $2 && test -d /proc/$pid){
+		sleep 1
+		t=`{echo $t+1 | hoc}
+	}
+	grep -s $1 $log
+}
+# res name: what the guest said of it
+fn res {
+	await '^(ok|bad)-'^$1 90
+	if(grep -s '^ok-'^$1 $log) echo '	ok	'^$1
+	if not {
+		echo '	BAD	'^$1
+		bad=($bad $1)
+	}
+}
+fn rctry { say $2^'; ck '^$1; res $1 }
+fn shtry { say $2^' && echo o''''k-'^$1^' || echo b''''ad-'^$1; res $1 }
+
+# only what the kernel's boot image has: no ping
+fn 9front {
+	echo 'console=0
+*acpi=0
+user=glenda' >/tmp/ini
+	start 9front.log -M 512M -n $nic -m /tmp/ini $kernel
+	if(await bootargs 120){
+		echo '	prompt after' $t s
+		say '!rc'
+		sleep 2
+		say 'fn ck { if(~ $status '''') echo ok-$1; if not echo bad-$1 }'
+		rctry dhcp 'ip/ipconfig'
+		say 'cat /net/ndb'
+		rctry dns 'ndb/dnsgetip alpinelinux.org'
+		rctry tls '{echo ''GET / HTTP/1.0''; echo; sleep 5} | tlsclient tcp!1.1.1.1!443 | sed 3q'
+		say 'cat /net/ether0/stats'
+		sleep 3
+	}
+	if not bad=($bad 9front-boot)
+	stop
+}
+
+fn alpine {
+	for(f in vmlinuz-virt initramfs-virt)
+		hget https://$nb/$f >/tmp/$f || exit fetch
+	start alpine.log -M 1G -n $nic -m /tmp/initramfs-virt /tmp/vmlinuz-virt \
+		'console=ttyS0' 'ip=dhcp' $lx \
+		'alpine_repo=http://'^$mir^/main \
+		'modloop=http://'^$nb^/modloop-virt
+	if(await 'login:' 300){
+		echo '	login after' $t s
+		say root
+		sleep 3
+		say 'uname -a; ip addr; ip route'
+		shtry ping-host 'ping -c 5 '^$addr
+		shtry ping-out 'ping -c 5 1.1.1.1'
+		shtry dns 'nslookup alpinelinux.org'
+		shtry http 'wget -O /tmp/k http://'^$nb^/vmlinuz-virt
+		shtry apk 'apk add file'
+		say 'dmesg | grep -i -E ''apic|tsc|clock''; cat /proc/interrupts'
+		c0=`{date -n}
+		shtry seq3000 'seq 1 3000'
+		echo '	seq 1 3000:' `{echo `{date -n} - $c0 | hoc} s
+		sleep 3
+	}
+	if not bad=($bad alpine-boot)
+	stop
+}
+
+for(g){
+	echo $g, $nic
+	t0=`{date -n}
+	$g
+	echo $g: `{echo `{date -n} - $t0 | hoc} s in all
+	echo '---- '^$g^' console'
+	tr -d '\0d' <$log
+	echo '---- vmx said'
+	sed 40q $log.err
+}
+echo
+if(~ $#bad 0) echo smoke: ok
+if not echo smoke: BAD: $bad
+exit $"bad
