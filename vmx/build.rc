@@ -38,6 +38,13 @@ rm -f 6.out
 make
 cp 6.out $out/vmx || exit vmx
 echo vmx: ok
+# the kernel's boot script goes with the tree's kbdfs, not the root's
+cd $src/sys/src/cmd/aux/kbdfs
+rm -f 6.out
+make
+mkdir -p $out/aux
+cp 6.out $out/aux/kbdfs || exit kbdfs
+bind -b $out/aux /$objtype/bin/aux
 cd $src/sys/src/9/pc64
 make 'CONF=pc64'
 cp 9pc64 $out/9pc64 || exit kernel

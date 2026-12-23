@@ -4,7 +4,8 @@ dir=$here/vmx
 repo=${repo:-https://github.com/yrk-lab/9front}
 ref=${ref:-next}
 trees='sys/include sys/src/9 sys/src/libc sys/src/libdraw sys/src/libmemdraw
-	sys/src/libmemlayer sys/src/cmd/vmx lib amd64/include'
+	sys/src/libmemlayer sys/src/cmd/vmx sys/src/cmd/aux/kbdfs lib
+	amd64/include'
 img=${img:-$dir/img}
 out=$dir/out
 mkdir -p "$out" "$img" || exit

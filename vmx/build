@@ -11,9 +11,8 @@ then
 			git -C "$src" checkout -q --detach FETCH_HEAD
 	else
 		git clone -q --depth 1 --filter=blob:none --sparse \
-			-b "$ref" "$repo" "$src" &&
-			git -C "$src" sparse-checkout set $trees
-	fi || exit
+			-b "$ref" "$repo" "$src"
+	fi && git -C "$src" sparse-checkout set $trees || exit
 fi
 git -C "$src" log -1 --format='%h %s' 2>/dev/null
 rm -f "$dir/out/9pc64" "$dir/out/vmx"
