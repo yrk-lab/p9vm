@@ -46,6 +46,8 @@ mkdir -p $out/aux
 cp 6.out $out/aux/kbdfs || exit kbdfs
 bind -b $out/aux /$objtype/bin/aux
 cd $src/sys/src/9/pc64
+# its mkfile does not see that kbdfs changed
+rm -f pc64.bootfs.paq pc64.root.s pc64.root.6
 make 'CONF=pc64'
 cp 9pc64 $out/9pc64 || exit kernel
 echo kernel: ok

@@ -5,7 +5,8 @@
 s=`{stuck}
 if(! ~ $#s 0)
 	exit 'interrupts stuck before: cpu '^$"s
-$out/vmx -M 32M $out/cr8.bin </dev/null >[2=1] &
+# vmxmachine: once, not again after the triple fault that ends it
+vmxmachine=1 $out/vmx -M 32M $out/cr8.bin </dev/null >[2=1] &
 sleep 6
 s=`{stuck}
 if(! ~ $#s 0)
