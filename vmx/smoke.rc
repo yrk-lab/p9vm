@@ -41,7 +41,8 @@ fn stop {
 	}
 	unmount /tmp/p
 }
-fn say { echo $"* >/tmp/p/data }
+# a line sent right behind another loses its first letter
+fn say { echo $"* >/tmp/p/data; sleep 1 }
 
 # await pattern seconds: until the console shows it
 fn await {
@@ -119,7 +120,7 @@ for(g){
 	$g
 	echo $g: `{echo `{date -n} - $t0 | hoc} s in all
 	echo '---- '^$g^' console'
-	tr -d '\0d' <$log
+	tr -d '\015' <$log
 	echo '---- vmx said'
 	sed 40q $log.err
 }
