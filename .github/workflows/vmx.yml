@@ -36,20 +36,25 @@ jobs:
       - if: steps.cpu.outputs.virt
         run: vmx/fw
       - if: steps.cpu.outputs.virt
-        run: time ref=${{ inputs.ref || 'next' }} vmx/build
+        run: |
+          git clone -q --depth 1 -b claude/project-thread-wvl1w6 https://github.com/yrk-lab/9front /tmp/9front
+          sed -i 's/^\tvmx->ureg.pc = pc;$/\tprint("vmx: event %#ux again, exit %#llux\\n", info, vmops->getreg(vmx, Rexreason));\n&/' /tmp/9front/sys/src/9/pc/devvmx.c
+          git -C /tmp/9front diff
+          time src=/tmp/9front vmx/build
       - if: steps.cpu.outputs.virt
-        run: time vmx/test cr8
+        run: time src=/tmp/9front vmx/test cr8
       - if: steps.cpu.outputs.virt && !cancelled()
-        run: rounds=8 timeout=900 vmx/test boot; r=$?; tail -n 120 vmx/out/run/console; exit $r
+        run: src=/tmp/9front rounds=8 timeout=900 vmx/test boot; r=$?; tail -n 120 vmx/out/run/console; exit $r
       - if: steps.cpu.outputs.virt && !cancelled()
         run: |
           mkdir -p vmx/img
           gcc -m32 -nostdlib -static -no-pie -Wl,-Ttext=0x7c00 -Wl,--build-id=none -Wl,--oformat=binary -o vmx/img/disk0 vmx/g/disk.S
           truncate -s 64M vmx/img/disk0
-          rounds=4 timeout=400 vmx/test stress; r=$?; tail -n 30 vmx/out/run/console vmx/out/run/vmx.err; exit $r
+          src=/tmp/9front rounds=4 timeout=400 vmx/test stress; r=$?; tail -n 30 vmx/out/run/console vmx/out/run/vmx.err; exit $r
       - if: steps.cpu.outputs.virt && !cancelled()
         run: |
-          vmx/win; sleep 60; vmx/shot; tail -n 3 vmx/out/run/ints; vmx/stop
+          grep -c 'event.*again' vmx/out/run/console || true
+          src=/tmp/9front vmx/win; sleep 60; vmx/shot; tail -n 3 vmx/out/run/ints; vmx/stop
           cat vmx/out/run/vmx.err
       - if: steps.cpu.outputs.virt && !cancelled()
         uses: actions/upload-artifact@v6
