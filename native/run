@@ -1,0 +1,42 @@
+#!/bin/rc
+# run: the program of p9vm's Plan 9 image: run a script as bin/run
+# does in the QEMU image, with the same names.  Each directory bound
+# on /vm/tag is /mnt/host/tag and /n/tag; /vm/out gets the script's
+# output (log) and status.  Without a script, rc listens on 17019
+# until the container is stopped.
+# usage: run [script [var=value...]]
+script=$1
+if(! ~ $#* 0)
+	shift
+for(a){
+	v=`{echo $a | sed 's/=.*//'}
+	echo -n $a | sed 's/^[^=]*=//' | tr -d '\012' >/env/$v
+}
+rm -f /env/a /env/v
+home=/usr/none
+# a guest's kernel sets only $cputype
+if(~ $#objtype 0)
+	objtype=$cputype
+cat /adm/timezone/local >/env/timezone
+NPROC=`{wc -l </dev/sysstat}
+cd /
+# /dev/sysname is the machine's: programs should see the container's
+echo -n $sysname >/p9vm/sysname
+bind /p9vm/sysname /dev/sysname
+mkdir -p /vm/out
+for(t in `{ls -p /vm}){
+	mkdir -p /mnt/host/$t /n/$t
+	bind -c /vm/$t /mnt/host/$t
+	bind -c /vm/$t /n/$t
+}
+if(~ $"script ''){
+	echo $sysname: rc on port 17019
+	exec aux/listen1 -t tcp!*!17019 /bin/rc
+}
+rm -f /vm/out/status
+{
+	@{ cd /mnt/host; rc $script } >[2=1]
+	echo -n $status >/vm/out/status
+} | tee /vm/out/log
+st=`{cat /vm/out/status}
+exit $"st

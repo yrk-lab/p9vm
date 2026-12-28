@@ -135,6 +135,43 @@ test/peer.rc between two containers; on main it publishes the
 images, roots in, runs the test in each as a job's container, and
 two machines of each by test/compose.yml.
 
+On 9front, without QEMU
+
+The published images are for Plan 9 too (plan9/amd64, made by
+native/Dockerfile): the same root, whose programs run on the 9front
+machine itself, with oci, 9front's container runner
+(https://github.com/yrk-lab/oci9).  oci takes that one, Docker the
+Linux one.  The names in it are the same, so a script runs in both:
+
+	oci run -v `{pwd}:/vm/src ghcr.io/yrk-lab/p9vm:9front \
+		src/test.rc greet=hello
+
+Each directory put on /vm/tag is /mnt/host/tag and /n/tag; what is on
+/vm/out gets log and status; the exit status is the script's; without
+a script rc listens on port 17019.  native/run does this.
+
+It starts no kernel: it is the machine's own, also for 9legacy's
+root, whose programs run on 9front's kernel.  What differs from a
+machine under QEMU:
+
+	The user is none, with /usr/none as its home.  A directory
+	for output must let none write (chmod 777).  The root is the
+	container's own copy, in memory (about 400 MB), and none may
+	write all of it.
+
+	The kernel's drivers are out of reach, so tests of a kernel,
+	or with disks, sd(3) or draw(3), are not for it.  9legacy's
+	APE programs (awk) print FAILED as they start, as they want
+	#c/pid itself, and go on.
+
+A start takes about 4.5 s on an FX-8350, as the whole root is unpacked,
+and programs then run at the machine's own speed.
+
+With oci run -g the 9front root runs in a vmx(1) guest instead, with
+the kernel $home/tmp/oci/guest/9pc64 and user glenda.  Give it -M 1G,
+as the root is in its memory; its rc answers after 15 s.  It can have
+no -v yet: add the tree to the image, on /vm/src, with ocibuild.
+
 The host's side
 
 An image also has the tools a host uses to reach Plan 9 machines,
