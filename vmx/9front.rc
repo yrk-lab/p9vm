@@ -79,7 +79,8 @@ want 90 'bootargs is|^term% $'
 if(since | grep -s 'bootargs is') put ''
 want 120 '^term% $'
 say prompt
-ck dhcp 60 'grep -s ''/(120|96) '' /net/ipifc/*/status'
+# the prompt can come before the address
+ck dhcp 90 'for(i in `{seq 60}) grep -s ''/(120|96) '' /net/ipifc/*/status || sleep 1; grep -s ''/(120|96) '' /net/ipifc/*/status'
 ck dns 60 'echo github.com | ndb/dnsquery >/tmp/dns >[2]/dev/null && test -s /tmp/dns'
 # three: the first fetch after the start has come back empty now and then
 ck tls 90 'webfs; for(i in 1 2 3) hget https://9front.org/ >>/tmp/page; test -s /tmp/page'
