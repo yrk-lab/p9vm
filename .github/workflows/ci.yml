@@ -89,23 +89,28 @@ jobs:
           docker build --build-arg sys=$sys -t p9vm-tools .
           printf 'FROM p9vm-tools\nCOPY . /9\n' |
             docker build -t ghcr.io/yrk-lab/p9vm:$sys -f - $sys
-          docker build --platform plan9/amd64 --provenance=false \
-            --build-arg sys=$sys -t ghcr.io/yrk-lab/p9vm:$sys-plan9 \
-            -f native/Dockerfile .
           docker tag ghcr.io/yrk-lab/p9vm:$sys ghcr.io/yrk-lab/p9vm:$sys-linux
+          # the runner's Docker cannot hold images for Plan 9: a builder
+          # of its own makes that one and pushes it
+          docker buildx create --name plan9
+          native() {
+            docker buildx build --builder plan9 --push --platform plan9/amd64 \
+              --provenance=false --build-arg sys=$sys \
+              -t ghcr.io/yrk-lab/p9vm:$sys-plan9 -f native/Dockerfile .
+          }
           # the registry fails a push now and then ("unknown blob");
           # another push sends only what it lacks
-          push() {
+          try() {
             for i in 1 2 3
             do
-              docker push ghcr.io/yrk-lab/p9vm:$1 && return
+              "$@" && return
               sleep $((i * 10))
             done
             return 1
           }
           # one name for both: Docker takes the linux/amd64 image of
           # it, 9front's oci the plan9/amd64 one
-          push $sys-linux && push $sys-plan9 &&
+          try docker push ghcr.io/yrk-lab/p9vm:$sys-linux && try native &&
             docker buildx imagetools create -t ghcr.io/yrk-lab/p9vm:$sys \
               ghcr.io/yrk-lab/p9vm:$sys-linux ghcr.io/yrk-lab/p9vm:$sys-plan9
 

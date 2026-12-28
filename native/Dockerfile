@@ -6,8 +6,9 @@
 #	docker build --platform plan9/amd64 --build-arg sys=$sys \
 #		-t p9vm:$sys-plan9 -f native/Dockerfile .
 #
-# from the root in $sys.  None of it runs here, so any Docker can
-# make it.
+# from the root in $sys.  None of it runs here, but Docker must
+# have its containerd image store to hold the result; without, a
+# builder of buildx's own can push it (.github/workflows/ci.yml).
 FROM --platform=$BUILDPLATFORM alpine:3.23 AS files
 ARG sys
 WORKDIR /9
