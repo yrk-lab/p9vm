@@ -77,8 +77,9 @@ synced:
 	echo -n cpu >'#ec/service'
 	echo -n 'cr8 bios boot many' >'#ec/vmxtest'
 	echo -n '10.0.0.5 255.255.255.0 10.0.0.2!6666' >'#ec/vmxnet'
-	fshalt -r /tmp/9pc64
+	fshalt -r $home/9pc64
 
+The kernel must not be in /tmp: fshalt mounts a ramfs there.
 vmxnet, if set, is the machine's address, its mask and a TCP listener
 which is sent the results as well: aux/listen1 -t 'tcp!*!6666' cat, on
 another.  service=cpu restarts after a panic; the test panic makes
