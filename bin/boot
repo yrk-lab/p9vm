@@ -93,9 +93,16 @@ then
 	line="$line hostaddrs=$addrs"
 	sleep .3	# the listeners
 fi
+# QEMU's emulated SHA instructions (to 11.2 at least) don't trap when
+# CR0.TS is set, as the processor's do.  Plan 9's kernels load a process's
+# FPU registers at that trap, so a hash could go on with another
+# process's: wrong, now and then.  Emulated machines have none, nor do
+# those on Windows, where QEMU may fall back to emulation unseen
+cpu=max,-sha-ni
+test -z "$win" && test -w /dev/kvm && cpu=max
 timeout "${timeout:-3600}" "$q" \
 	$accel \
-	-cpu max \
+	-cpu $cpu \
 	-m "${mem:-1G}" \
 	-smp "${cpus:-2}" \
 	-nographic \
