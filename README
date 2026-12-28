@@ -160,12 +160,17 @@ machine under QEMU:
 	write all of it.
 
 	The kernel's drivers are out of reach, so tests of a kernel,
-	or with disks, sd(3) or draw(3), are not for it.
+	or with disks, sd(3) or draw(3), are not for it.  9legacy's
+	APE programs (awk) print FAILED as they start, as they want
+	#c/pid itself, and go on.
+
+A start takes about 4.5 s on an FX-8350, as the whole root is unpacked,
+and programs then run at the machine's own speed.
 
 With oci run -g the 9front root runs in a vmx(1) guest instead, with
 the kernel $home/tmp/oci/guest/9pc64 and user glenda.  Give it -M 1G,
-as the root is in its memory.  It can have no -v yet: add the tree to
-the image, on /vm/src, with ocibuild.
+as the root is in its memory; its rc answers after 15 s.  It can have
+no -v yet: add the tree to the image, on /vm/src, with ocibuild.
 
 The host's side
 

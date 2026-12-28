@@ -14,6 +14,9 @@ for(a){
 }
 rm -f /env/a /env/v
 home=/usr/none
+# a guest's kernel sets only $cputype
+if(~ $#objtype 0)
+	objtype=$cputype
 cat /adm/timezone/local >/env/timezone
 NPROC=`{wc -l </dev/sysstat}
 cd /
