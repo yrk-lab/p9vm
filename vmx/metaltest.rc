@@ -29,9 +29,9 @@ fn guest {
 }
 fn stop {
 	echo kill >/proc/$1/notepg
-	n=0
-	while(test -d /proc/$1 && ! ~ $n 111111111111111){
-		n=$n^1
+	w=0
+	while(test -d /proc/$1 && ! ~ $w 111111111111111){
+		w=$w^1
 		sleep 1
 	}
 	if(test -d /proc/$1)
@@ -39,14 +39,14 @@ fn stop {
 }
 # waitgone n pid...: up to n (in ones) seconds
 fn waitgone {
-	n=$1
+	w=$1
 	shift
-	while(! ~ $#* 0 && ! ~ $n ''){
+	while(! ~ $#* 0 && ! ~ $w ''){
 		if(! test -d /proc/$1)
 			shift
 		if not {
 			sleep 1
-			n=`{echo $n | sed 's/.//'}
+			w=`{echo $w | sed 's/.//'}
 		}
 	}
 	left=$*
