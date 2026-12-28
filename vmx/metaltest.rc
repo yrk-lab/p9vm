@@ -1,0 +1,186 @@
+#!/bin/rc
+# metaltest.rc: tests of vmx on the bare machine, run by bootrc instead
+# of booting when vmxtest is set; no disk is touched.  See README.
+data=/dev/null
+fn say {
+	echo vmxtest: $* >/dev/cons
+	echo vmxtest: $* >>$data
+}
+fn net {
+	ip/ipconfig ether /net/ether0 add $1 $2
+	sleep 5
+	<>[3]/net/tcp/clone {
+		c=`{read <[0=3]}
+		echo connect $3 >[1=3]
+		data=/net/tcp/$c/data
+		tests
+	}
+}
+fn restart {
+	say restarting
+	sleep 3
+	echo reboot >'#c/reboot'
+	sleep 60
+}
+# run secs vmx-args: in the background; $pid
+fn guest {
+	{ rfork s; exec vmx $* } </dev/null >>/tmp/err >[2=1] &
+	pid=$apid
+}
+fn stop {
+	echo kill >/proc/$1/notepg
+	n=0
+	while(test -d /proc/$1 && ! ~ $n 111111111111111){
+		n=$n^1
+		sleep 1
+	}
+	if(test -d /proc/$1)
+		say FAIL guest $1 stays
+}
+# waitgone n pid...: up to n (in ones) seconds
+fn waitgone {
+	n=$1
+	shift
+	while(! ~ $#* 0 && ! ~ $n ''){
+		if(! test -d /proc/$1)
+			shift
+		if not {
+			sleep 1
+			n=`{echo $n | sed 's/.//'}
+		}
+	}
+	left=$*
+}
+fn ints { awk '{print $3}' /dev/sysstat }
+fn stuck {
+	a=`{ints}
+	sleep 2
+	b=`{ints}
+	echo $a ! $b | awk '{n=(NF-1)/2; for(i=1;i<=n;i++) if($i == $(i+n+1)) printf " %d", i-1}'
+}
+fn check {
+	s=`{stuck}
+	if(! ~ $#s 0)
+		say FAIL interrupts stand still on cpu $s
+	cp /tmp/a /tmp/b
+	if(! cmp /tmp/a /tmp/b)
+		say FAIL memory changed
+}
+fn tcr8 {
+	p=()
+	for(i in `{awk '{print NR}' /dev/sysstat}){
+		vmxmachine=1 guest -M 32M /lib/metal/cr8.bin
+		p=($p $pid)
+	}
+	waitgone 111111111111111111111111111111 $p
+	if(! ~ $#left 0)
+		say FAIL cr8: $#left guests of $#p hang
+	if not
+		say cr8 ok on $#p processors
+	for(i in $left)
+		stop $i
+}
+fn tbios {
+	>/tmp/com
+	dd -if /dev/zero -of /tmp/disk0 -bs 65536 -count 128 >[2]/dev/null
+	cat /lib/metal/boot.bin | dd -of /tmp/disk0 -trunc 0 >[2]/dev/null
+	guest -M 256M -c /dev/null,/tmp/com -d ide:/tmp/disk0 -b /lib/metal/bios.bin
+	sleep 15
+	stop $pid
+	if(grep -s 'SeaBIOS .version' /tmp/com && grep -s 'Booting from' /tmp/com)
+		say bios ok
+	if not {
+		say FAIL bios
+		say `{sed 40q /tmp/com}
+	}
+}
+# what the guest is doing, three times
+fn where {
+	for(i in 1 2 3){
+		for(n in `{ls /dev | sed -n 's,^/dev/([0-9]+)$,\1,p'}){
+			say $n `{cat /dev/$n/status}
+			say `{cat /dev/$n/regs}
+		}
+		say `{cat /proc/*/status | grep vmx}
+		say `{awk '{print $3}' /dev/sysstat}
+		sleep 1
+	}
+}
+fn tboot {
+	for(r in 1 2 3 4 5 6 7 8 9 10){
+		>/tmp/com
+		guest -M 512M -c /dev/null,/tmp/com -m /lib/metal/ini /lib/metal/9pc64
+		t=0
+		while(! grep -s bootargs /tmp/com && ! ~ $t $limit){
+			sleep 1
+			t=`{awk 'BEGIN{print '$t'+1}'}
+		}
+		if(~ $t $limit)
+			where
+		stop $pid
+		if(~ $t $limit){
+			say FAIL boot $r
+			say `{tail /tmp/com}
+		}
+		if not
+			say boot $r ok, $t s
+	}
+}
+# one booting guest per processor at once, twice
+fn tmany {
+	n=`{awk '{print NR}' /dev/sysstat}
+	for(r in 1 2){
+		p=()
+		for(i in $n){
+			>/tmp/com$i
+			guest -M 256M -c /dev/null,/tmp/com$i -m /lib/metal/ini /lib/metal/9pc64
+			p=($p $pid)
+		}
+		t=0
+		ok=()
+		while(! ~ $#ok $#n && ! ~ $t $limit){
+			sleep 1
+			t=`{awk 'BEGIN{print '$t'+1}'}
+			ok=`{grep -l bootargs /tmp/com[0-9]*}
+		}
+		if(~ $#ok $#n)
+			say many $r ok, $#n guests, $t s
+		if not {
+			say FAIL many $r, $#ok of $#n guests up
+			where
+		}
+		for(i in $p)
+			stop $i
+	}
+}
+# a deliberate panic: does the machine come back by itself?
+fn tpanic {
+	say panic
+	sleep 2
+	echo panic >'#c/reboot'
+}
+fn tests {
+	if(~ $#limit 0)
+		limit=60
+	say start: $vmxtest
+	>/tmp/err
+	dd -if /dev/random -of /tmp/a -bs 65536 -count 256 >[2]/dev/null
+	check
+	for(x in $vmxtest){
+		say test $x
+		t$x
+		check
+	}
+	say errors: `{sed 40q /tmp/err}
+	say done
+}
+if(! ~ $#vmxtest 0){
+	{ sleep 900; say FAIL out of time; restart } &
+	ramfs
+	bind -a '#X' /dev
+	if(~ $#vmxnet 0)
+		tests
+	if not
+		net $vmxnet
+	restart
+}

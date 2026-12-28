@@ -1,0 +1,35 @@
+#!/bin/rc
+# metal.rc: the kernel with metaltest.rc in it: out/metal/9pc64
+rfork ne
+src=/mnt/host/src
+out=/mnt/host/vmx/out
+bind -b $out/lib /$objtype/lib
+bind -b $src/sys/include /sys/include
+bind -b $src/$objtype/include /$objtype/include
+bind -a $src/lib /lib
+bind -b $out/aux /$objtype/bin/aux
+cd $src/sys/src/9/pc64 || exit cd
+CONF=pc64metal
+sed 's/pc64\.bootfs/pc64metal.bootfs/' pc64 >$CONF
+awk '
+	/^	bin$/ && !b { print; b=1
+		n=split("ramfs cmp cp date read tail", a, " ")
+		for(i=1; i<=n; i++) print "\t\t" a[i]
+		print "\t\tvmx 555 sys sys '$out'/vmx"
+		next }
+	/^		virtio9p.rc/ { print; print "\t\tmetaltest.rc 555 sys sys '$out'/../metaltest.rc"; next }
+	/^lib$/ { print; print "\tmetal 555 sys sys '$out'/metal"
+		print "\t\tbios.bin 444 sys sys '$out'/bios.bin"
+		print "\t\tcr8.bin 444 sys sys '$out'/cr8.bin"
+		print "\t\tboot.bin 444 sys sys '$out'/metal/boot.bin"
+		print "\t\tini 444 sys sys '$out'/metal/ini"
+		print "\t\t9pc64 555 sys sys '$out'/9pc64"
+		next }
+	{ print }' ../boot/bootfs.proto >$CONF.bootfs.proto
+rm -f $CONF.bootfs.paq $CONF.root.*
+mk 'CONF='$CONF >/tmp/o >[2=1] || { tail -30 /tmp/o; exit mk }
+grep -v firmware /tmp/o | grep mkfs:
+cp 9$CONF $out/metal/9pc64 || exit cp
+rm -f $CONF $CONF.* 9$CONF
+ls -l $out/metal/9pc64
+exit ''

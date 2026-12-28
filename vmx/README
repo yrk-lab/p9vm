@@ -66,6 +66,25 @@ system to install:
 		-o vmx/img/disk0 vmx/g/disk.S
 	truncate -s 64M vmx/img/disk0
 
+Real hardware
+
+After build, fw and test cr8, metal makes out/metal/9pc64: the kernel
+under test with vmx, its guests and metaltest.rc in it.  Started with
+vmxtest set it mounts no disk, runs the tests named, and restarts the
+machine.  On the Plan 9 machine to test, once its file system is
+synced:
+
+	echo -n cpu >'#ec/service'
+	echo -n 'cr8 bios boot many' >'#ec/vmxtest'
+	echo -n '10.0.0.5 255.255.255.0 10.0.0.2!6666' >'#ec/vmxnet'
+	fshalt -r /tmp/9pc64
+
+vmxnet, if set, is the machine's address, its mask and a TCP listener
+which is sent the results as well: aux/listen1 -t 'tcp!*!6666' cat, on
+another.  service=cpu restarts after a panic; the test panic makes
+one.  limit is how many seconds a guest may take to boot, 60 if not
+set.  A machine that hangs hard needs its power button.
+
 Hyper-V
 
 On Windows 10 Pro or 11 Pro with Hyper-V on, an Intel processor and
