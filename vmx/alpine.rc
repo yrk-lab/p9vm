@@ -1,0 +1,76 @@
+#!/bin/rc
+# alpine.rc: install Alpine Linux from its CD as a guest, start it from
+# its own virtio disk, use its network, compile, power off.  See guest.rc.
+guest=alpine
+. vmx/guest.rc
+
+# ck name secs command: as in 9front.rc
+fn ck {
+	put $3^' && echo o""k-'^$1^' || echo b""ad-'^$1
+	want $2 '^(ok|bad)-'^$1
+	if(since | grep -s '^bad-') fail $1
+	say $1: ok
+}
+
+if(~ $new 1){
+	newdisk 4096
+	# start its kernel directly: read through SeaBIOS, a CD takes an exit
+	# for every two bytes
+	openiso
+	cp $p/iso/boot/vmlinuz-virt $p/vmlinuz || exit kernel
+	cp $p/iso/boot/initramfs-virt $p/initramfs || exit initramfs
+	closeiso
+	say install
+	up -M 512M -d $disk -d $iso -m $p/initramfs $p/vmlinuz \
+		'modules=loop,squashfs,sd-mod,usb-storage' 'console=ttyS0,115200'
+	ask 120 'login: $' root
+	want 30 '# '
+	put 'cat >a <<E
+KEYMAPOPTS="us us"
+HOSTNAMEOPTS=vmguest
+DEVDOPTS=mdev
+INTERFACESOPTS="auto lo
+iface lo inet loopback
+auto eth0
+iface eth0 inet dhcp
+"
+TIMEZONEOPTS=UTC
+PROXYOPTS=none
+APKREPOSOPTS="-1"
+USEROPTS=none
+SSHDOPTS=none
+NTPOPTS=none
+DISKOPTS="-m sys /dev/vda"
+E'
+	sleep 2
+	# setup-disk takes the modules away before it mounts the new disk
+	ck setup 600 'modprobe -a ext4 vfat; ERASE_DISKS=/dev/vda setup-alpine -e -f a'
+	# the installed system does not use the serial console by itself
+	ck mount 30 'mount /dev/vda3 /mnt && mount /dev/vda1 /mnt/boot'
+	ck console 30 'cd /mnt && { grep -q console=ttyS0 boot/extlinux.conf ||
+sed -i "s/^\( *APPEND .*\)/\1 console=ttyS0,115200/" boot/extlinux.conf; } &&
+{ grep -q ^ttyS0 etc/inittab ||
+echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>etc/inittab; } && cd'
+	ck umount 30 'umount /mnt/boot /mnt'
+	put poweroff
+	ended 60
+	say installed
+}
+
+say start from its disk
+up -M 512M -d $disk -b $fw/bios.bin
+want 60 'boot: $|login: $'
+ask 120 'login: $' root
+want 30 '# '
+say prompt
+ck dhcp 30 'ip -4 a show eth0 | grep -q inet'
+ck dns 60 'nslookup github.com'
+ck tls 60 'wget -qO- https://alpinelinux.org/ | grep -q .'
+ck apk 300 'apk add gcc musl-dev'
+ck compile 180 'for i in $(seq 400); do echo "int f$i(int x){return x*$i;}"; done >t.c;
+echo "int main(){return f7(6)!=42;}" >>t.c; gcc -O2 -o t t.c && ./t'
+put poweroff
+ended 60
+say powered off
+echo alpine: ok
+exit ''

@@ -48,6 +48,10 @@ jobs:
           truncate -s 64M vmx/img/disk0
           rounds=4 timeout=400 vmx/test stress; r=$?; tail -n 30 vmx/out/run/console vmx/out/run/vmx.err; exit $r
       - if: steps.cpu.outputs.virt && !cancelled()
+        run: scale=2 vmx/test 9front alpine
+      - if: failure()
+        run: tail -n 60 vmx/out/run/*.err vmx/out/run/console
+      - if: steps.cpu.outputs.virt && !cancelled()
         run: |
           vmx/win; sleep 60; vmx/shot; tail -n 3 vmx/out/run/ints; vmx/stop
           cat vmx/out/run/vmx.err
@@ -59,4 +63,5 @@ jobs:
             vmx/out/shot.png
             vmx/out/run/console
             vmx/out/run/log
+            vmx/out/run/*.com
             vmx/out/run/vmx.err

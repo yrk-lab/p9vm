@@ -1,0 +1,92 @@
+#!/bin/rc
+# 9front.rc: install 9front from its CD as a guest, start it from its
+# own disk, use its network, build libc, halt.  See guest.rc.
+guest=9front
+. vmx/guest.rc
+
+if(~ $new 1){
+	newdisk 10240
+	# the CD's boot loader has no serial console: start its kernel
+	openiso
+	cp $p/iso/amd64/9pc64 $p/kernel || exit kernel
+	closeiso
+	echo 'bootfile=/amd64/9pc64
+console=0
+*acpi=0
+user=glenda
+cdboot=yes' >$p/ini
+	say install
+	up -M 1G -d $disk -d $iso -m $p/ini $p/kernel
+	ask 90 'bootargs is' ''
+	ask 120 '^term% $' inst/start
+	ask 60 '^Task to do.*\[configfs\]: $' configfs
+	ask 60 '^File system.*: $' hjfs
+	ask 60 '^Task to do.*\[partdisk\]: $' partdisk
+	want 60 '^Disk to partition.*: $'
+	d=`{since | awk '$2=="-" && $1 ~ /^sd/ {print $1; exit}'}
+	put $d
+	ask 30 '^Install mbr or gpt.*: $' mbr
+	ask 30 '^>>> $' w
+	ask 30 '^>>> $' q
+	ask 60 '^Task to do.*\[prepdisk\]: $' prepdisk
+	ask 30 '^Plan 9 partition to subdivide.*: $' /dev/$d/plan9
+	ask 30 '^>>> $' w
+	ask 30 '^>>> $' q
+	ask 60 '^Task to do.*\[mountfs\]: $' mountfs
+	ask 30 'partition \(.*: $' /dev/$d/fs
+	# what it asks now depends on the file system: take its suggestions
+	want 60 ': $'
+	while(! since | grep -s '^Task to do.*: $'){
+		put ''
+		want 60 ': $'
+	}
+	put confignet
+	ask 30 '^Configuration method.*: $' automatic
+	ask 90 '^Task to do.*\[mountdist\]: $' mountdist
+	ask 90 '^Distribution disk.*: $' /
+	ask 30 '^Location of archives.*: $' /
+	ask 60 '^Task to do.*\[copydist\]: $' copydist
+	say copying files
+	ask 1200 '^Task to do.*\[ndbsetup\]: $' ndbsetup
+	ask 30 '^sysname.*: $' vmguest
+	ask 60 '^Task to do.*\[tzsetup\]: $' tzsetup
+	ask 30 '^Time Zone.*: $' GMT
+	ask 60 '^Task to do.*\[bootsetup\]: $' bootsetup
+	ask 30 '^Plan 9 FAT partition.*: $' /dev/$d/9fat
+	want 90 ': $'
+	while(! since | grep -s '^Task to do.*\[finish\]: $'){
+		put yes
+		want 90 ': $'
+	}
+	put finish
+	want 120 'done halting|rebooting'
+	say installed
+	down
+}
+
+# ck name secs command: it has to succeed.  The name is broken up in
+# what is typed, so that its echo is not taken for the answer
+fn ck {
+	put $3^'; if(~ $status '''') echo ok^-'^$1^'; if not echo bad^-'^$1
+	want $2 '^(ok|bad)-'^$1
+	if(since | grep -s '^bad-') fail $1
+	say $1: ok
+}
+
+say start from its disk
+up -M 1G -d $disk -b $fw/bios.bin
+want 90 'bootargs is|^term% $'
+if(since | grep -s 'bootargs is') put ''
+want 120 '^term% $'
+say prompt
+ck dhcp 60 'grep -s ''/(120|96) '' /net/ipifc/*/status'
+ck dns 60 'ndb/dnsquery github.com >/tmp/dns && test -s /tmp/dns'
+# three: the first fetch after the start has come back empty now and then
+ck tls 90 'webfs; for(i in 1 2 3) hget https://9front.org/ >>/tmp/page; test -s /tmp/page'
+ck libc 900 'cd /sys/src/libc && mk all >/tmp/mk.out >[2=1]'
+put fshalt
+want 60 'done halting'
+say halted
+down
+echo 9front: ok
+exit ''

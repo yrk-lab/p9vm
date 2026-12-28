@@ -60,3 +60,30 @@ images()
 	test -f "$img/disk0" || fatal "no $img/disk0, the disk to boot"
 	test -f "$img/disk1" || truncate -s 24G "$img/disk1"
 }
+
+# image name: a system's CD as $img/name.iso, and no old disk of it
+image()
+{
+	local u sum
+	rm -f "$img/$1.img"
+	test ! -f "$img/$1.iso" || return 0
+	case $1 in
+	9front)
+		u=https://9front.org/iso/9front-11952.amd64.iso.gz
+		sum=ee90b5e8a8d6b4ee8ad950322f91e338f698dae18c7f5e5800a650bbfa173fd9
+		;;
+	alpine)
+		u=https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-virt-3.25.1-x86_64.iso
+		sum=898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352
+		;;
+	esac
+	# bin/setup's, if it is still there
+	if test -f "$here/dl/$1.iso"
+	then
+		u=file://$here/dl/$1.iso
+	fi
+	echo "fetching $u"
+	curl -fsSL "$u" | case $u in *.gz) gunzip;; *) cat;; esac >"$img/$1.new" &&
+		echo "$sum  $img/$1.new" | sha256sum -c --quiet &&
+		mv "$img/$1.new" "$img/$1.iso" || fatal "$u: no image"
+}

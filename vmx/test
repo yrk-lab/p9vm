@@ -1,6 +1,6 @@
 #!/bin/bash
 # test: run vmx's tests in the machine, on the kernel and vmx in out/
-# usage: test [cr8|boot|stress ...]
+# usage: test [cr8|boot|stress|9front|alpine ...]
 . "$(dirname "$0")/fns"
 virt
 for f in 9pc64 vmx bios.bin vga.bin
@@ -11,6 +11,7 @@ done
 bad=
 for t
 do
+	limit=600
 	case $t in
 	cr8)
 		gcc -m64 -nostdlib -static -no-pie -Wl,-Ttext=0x100000 \
@@ -24,11 +25,15 @@ do
 	stress)
 		images
 		;;
+	9front|alpine)
+		image "$t" || exit
+		limit=3600
+		;;
 	*)
 		fatal "no test $t"
 		;;
 	esac
 	echo "$t"
-	qemu="-vga none -device virtio-vga" timeout=${timeout:-600} machine $t.rc ${rounds:+rounds=$rounds} ${gmem:+gmem=$gmem} || bad="$bad $t"
+	qemu="-vga none -device virtio-vga" timeout=${timeout:-$limit} machine $t.rc ${rounds:+rounds=$rounds} ${gmem:+gmem=$gmem} ${scale:+scale=$scale} || bad="$bad $t"
 done
 [ -z "$bad" ] || fatal "failed:$bad"

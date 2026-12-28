@@ -1,0 +1,118 @@
+# guest.rc: sourced by 9front.rc and alpine.rc: a guest driven over its
+# serial console.  Set before, or left to these:
+#	vmx	the program
+#	fw	the folder of bios.bin
+#	iso	the system's CD image
+#	disk	the disk to install on, made if it is not there; one that is
+#		there is taken as installed, and only started
+#	nic	vmx's -n argument
+#	w	a folder for the logs
+#	scale	time limits are multiplied by it
+rfork ne
+if(~ $#vmx 0) vmx=/mnt/host/vmx/out/vmx
+if(~ $#fw 0) fw=/mnt/host/vmx/out
+if(~ $#iso 0) iso=/mnt/host/img/$guest.iso
+if(~ $#disk 0) disk=/mnt/host/img/$guest.img
+if(~ $#nic 0) nic=ether0
+if(~ $#w 0) w=/mnt/host/out
+if(~ $#scale 0) scale=1
+com=$w/$guest.com
+err=$w/$guest.err
+p=/tmp/guest.$pid
+mkdir -p $p $w
+ramfs -m $p
+mkdir $p/com $p/iso
+bind -a '#X' /dev >[2]/dev/null
+seen=1
+t0=`{date -n}
+
+fn say { echo `{echo `{date -n} - $t0 | hoc}^s: $* }
+
+# up args: start vmx, its console on a pipe and in $com
+fn up {
+	bind '#|' $p/com
+	>$com
+	seen=1
+	{ rfork s; exec $vmx -c $p/com/data1,$com -n $nic $* } </dev/null >>$err >[2=1] &
+	gpid=$apid
+	# hold the pipe open while the guest runs
+	{ rfork s; while(test -d /proc/$gpid) sleep 2 } >$p/com/data </dev/null &
+	sleep 1
+}
+fn alive { test -d /proc/$gpid }
+fn down {
+	if(alive) echo kill >/proc/$gpid/notepg
+	sleep 3
+	unmount $p/com
+	if(alive){
+		echo vmx stays: process $gpid
+		exit stays
+	}
+}
+fn fail {
+	say FAIL: $*
+	echo '---- end of the console'
+	tr -d '\015\000' <$com | tail -30
+	echo
+	echo '---- vmx said'
+	tail -5 $err
+	down
+	exit $"*
+}
+
+# since: what the guest wrote after the last answer
+fn since { tail +$seen^c $com | tr -d '\015\000' }
+
+# want secs pattern: wait until the guest writes it
+fn want {
+	n=`{echo $1 '*' $scale | hoc}
+	i=0
+	while(! since | grep -s -e $2){
+		if(! alive) fail vmx ended before: $2
+		if(test $i -ge $n) fail not in $n s: $2
+		i=`{echo $i + 1 | hoc}
+		sleep 1
+	}
+}
+fn put {
+	seen=`{ls -l $com | awk '{print $6+1}'}
+	echo $"* >$p/com/data
+}
+# ask secs pattern answer
+fn ask {
+	want $1 $2
+	shift 2
+	sleep 1
+	put $*
+}
+# ended secs: vmx has to end by itself
+fn ended {
+	i=0
+	while(alive){
+		if(test $i -ge $1) fail stopped, but vmx goes on
+		i=`{echo $i + 1 | hoc}
+		sleep 1
+	}
+	unmount $p/com
+}
+
+if(! test -r $iso){
+	echo no $iso
+	exit iso
+}
+>$err
+new=()
+if(! test -e $disk) new=1
+
+# newdisk megabytes
+fn newdisk { dd -if /dev/zero -of $disk -bs 1 -count 1 -oseek `{echo $1 '* 1048576 - 1' | hoc} >[2]/dev/null }
+
+# openiso: the CD image's files in $p/iso, until closeiso
+fn openiso {
+	9660srv guest.$pid >[2]/dev/null
+	if(! mount /srv/guest.$pid $p/iso $iso) exit iso
+}
+fn closeiso {
+	unmount $p/iso
+	rm -f /srv/guest.$pid
+}
