@@ -29,6 +29,15 @@ The tests:
 	stress	vmx is started and killed rounds=12 times while
 		img/disk0 loads; the host's memory must not change
 		and its interrupts must go on
+	9front	installs 9front from its CD on an empty disk, starts it
+		from there, and checks DHCP, DNS, TLS, a build of libc
+		and the shutdown
+	alpine	the same with Alpine Linux and gcc, on a virtio disk
+
+The last two fetch the CDs into img/ and need the internet.  guest.rc
+drives them over the guest's serial console and lists what can be set;
+scale=3 gives slow machines three times as long.  A guest's console is
+left in out/run/9front.com, and what vmx said in 9front.err.
 
 What the host needs
 
@@ -86,6 +95,53 @@ which is sent the results as well: aux/listen1 -t 'tcp!*!6666' cat, on
 another.  service=cpu restarts after a panic; the test panic makes
 one.  limit is how many seconds a guest may take to boot, 60 if not
 set.  A machine that hangs hard needs its power button.
+
+Whole systems there
+
+9front.rc and alpine.rc also run on a Plan 9 machine that has the
+kernel and vmx under test installed, in this directory's parent and
+with img/ and out/ copied or mounted:
+
+	w=/tmp/guest
+	fw=vmx/out
+	iso=vmx/img/9front.iso
+	disk=/n/other/9front.img
+	vmx=/bin/vmx
+	vmx/9front.rc
+
+The guest is on ether0's network (nic=) and gets its address there.
+A disk that is not there is made and installed on; one that is there
+is only started.  Look at /dev/kmesg afterwards, and at #X, where only
+clone may be left.
+
+Windows
+
+Its disk image cannot be given away, so this is done by hand, on a
+copy of an installed 32-bit Windows 10.  In a window:
+
+	vmx -H -M 2G -v vesa:800x600 -d ide:win10.img \
+		-n rtl8139:ether0 -c /dev/null,/tmp/com \
+		-f 'pci1234,1111.rom='^vga.bin -b bios.bin
+
+bios.bin and vga.bin are fw's.  It takes about 2 minutes to its
+desktop.  Then, in cmd:
+
+	cd /d %temp%
+	for /l %i in (1,1,8) do curl -sS -m 25 -o nul https://alpinelinux.org/ -w "%{http_code} "
+		200 eight times.  Not https://9front.org/, which Windows
+		itself fails to open now and then.
+	copy /b %windir%\System32\m*.dll a.bin
+	copy a.bin b.bin
+	certutil -hashfile a.bin
+	certutil -hashfile b.bin
+		the same sum twice.
+	del a.bin b.bin
+	shutdown /s /t 0
+		vmx ends by itself, with "acpi: power off".
+
+If TLS hangs while plain HTTP works, run snoopy on the host's ether0:
+a full-size frame is 1514 bytes.  More is a driver that leaves the
+CRC on, and Windows drops those frames.
 
 Hyper-V
 

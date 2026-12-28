@@ -52,8 +52,10 @@ sed -i "s/^\( *APPEND .*\)/\1 console=ttyS0,115200/" boot/extlinux.conf; } &&
 { grep -q ^ttyS0 etc/inittab ||
 echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>etc/inittab; } && cd'
 	ck umount 30 'umount /mnt/boot /mnt'
+	# a kernel started directly finds no ACPI to power off with
 	put poweroff
-	ended 60
+	want 60 'Power down|System halted'
+	down
 	say installed
 }
 

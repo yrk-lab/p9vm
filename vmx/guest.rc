@@ -18,8 +18,8 @@ if(~ $#w 0) w=/mnt/host/out
 if(~ $#scale 0) scale=1
 com=$w/$guest.com
 err=$w/$guest.err
-p=/tmp/guest.$pid
-mkdir -p $p $w
+p=$w/ram
+mkdir -p $p
 ramfs -m $p
 mkdir $p/com $p/iso
 bind -a '#X' /dev >[2]/dev/null
