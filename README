@@ -87,7 +87,10 @@ Variables in vm (the first run writes them; edit to taste):
 
 Written as mem=${mem:-1G}, all but fwd: run's environment wins.
 
-QEMU takes KVM when it can (-accel kvm -accel tcg).
+QEMU takes KVM when it can (-accel kvm -accel tcg).  Without it the
+machine's processor has no SHA instructions (-cpu max,-sha-ni):
+QEMU's emulation of them gives wrong hashes under Plan 9 now and
+then (bin/boot says why).
 
 A boot to the script takes 10 to 15 s.  bootrc asks $auth for
 secstore keys; boot sets auth=10.0.2.15, the machine itself, which
