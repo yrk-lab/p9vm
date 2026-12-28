@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       ref: {description: "branch of the 9front fork", default: next}
+      guests: {description: "install 9front and Alpine too", type: boolean, default: false}
 jobs:
   vmx:
     runs-on: ubuntu-24.04
@@ -47,8 +48,9 @@ jobs:
           gcc -m32 -nostdlib -static -no-pie -Wl,-Ttext=0x7c00 -Wl,--build-id=none -Wl,--oformat=binary -o vmx/img/disk0 vmx/g/disk.S
           truncate -s 64M vmx/img/disk0
           rounds=4 timeout=400 vmx/test stress; r=$?; tail -n 30 vmx/out/run/console vmx/out/run/vmx.err; exit $r
-      - if: steps.cpu.outputs.virt && !cancelled()
-        run: scale=2 vmx/test 9front alpine
+      # an hour or more here, a few minutes on real hardware: only when asked
+      - if: steps.cpu.outputs.virt && inputs.guests && !cancelled()
+        run: scale=5 vmx/test 9front alpine
       - if: failure()
         run: tail -n 60 vmx/out/run/*.err vmx/out/run/console
       - if: steps.cpu.outputs.virt && !cancelled()

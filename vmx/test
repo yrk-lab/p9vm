@@ -27,7 +27,7 @@ do
 		;;
 	9front|alpine)
 		image "$t" || exit
-		limit=3600
+		limit=$((3600*${scale:-1}))
 		;;
 	*)
 		fatal "no test $t"

@@ -62,7 +62,10 @@ What the host needs
 	The root: bin/setup's, or the published image's, as p9vm's
 	README says under Windows.
 
-GitHub's free Linux machines will do, Intel or AMD: .github/workflows/vmx.yml.
+GitHub's free Linux machines will do, Intel or AMD:
+.github/workflows/vmx.yml.  They are slow at a guest in a guest, and
+install systems only when the workflow is started by hand with guests
+ticked.  Real hardware, below, does each in a few minutes.
 
 The guest's disks are img/disk0, which it boots, and img/disk1,
 made empty if it is not there; img=/dir says where else.  They are
