@@ -1,6 +1,6 @@
 vmx - tests of 9front's vmx(1) and its driver, in a machine
 
-vmx runs a guest with Intel's VT-x.  A bug in its driver can stop
+vmx runs a guest with VT-x or SVM.  A bug in its driver can stop
 the host, so it is tried here first: the host is a p9vm machine
 under KVM, on a kernel and a vmx just built, and the guest runs in
 that.
@@ -34,11 +34,16 @@ What the host needs
 
 	An Intel processor with VT-x, EPT, VPID and unrestricted
 	guest (from about 2010): the words vmx, ept, vpid and
-	unrestricted_guest in Linux's /proc/cpuinfo.  AMD's SVM is
-	something else, and emulation (TCG) has no VT-x.
+	unrestricted_guest in Linux's /proc/cpuinfo.  Or an AMD
+	processor with SVM and nested paging: svm and npt.  The
+	9front under test must have a driver for it.
 
-	Linux with /dev/kvm and kvm_intel's nested=1, the default.
-	In a VM, one that passes VT-x on: WSL 2 on Windows 11, or
+	With tcg=1 any processor: QEMU emulates an AMD one with
+	SVM.  Its test of CR8 fails up to QEMU 10.1 at least, which
+	does not trap reads of CR8.
+
+	Linux with /dev/kvm and kvm_intel's or kvm_amd's nested=1,
+	the default.  In a VM, one that passes VT-x or SVM on: WSL 2 on Windows 11, or
 	Hyper-V as below.  WSL 2 on Windows 10 does not.
 
 	qemu-system-x86, git, gcc, make, python3 and socat.  The
@@ -48,8 +53,7 @@ What the host needs
 	The root: bin/setup's, or the published image's, as p9vm's
 	README says under Windows.
 
-GitHub's free Linux machines will do when they are Intel, about
-half of them: .github/workflows/vmx.yml.
+GitHub's free Linux machines will do, Intel or AMD: .github/workflows/vmx.yml.
 
 The guest's disks are img/disk0, which it boots, and img/disk1,
 made empty if it is not there; img=/dir says where else.  They are

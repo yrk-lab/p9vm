@@ -2,7 +2,7 @@
 # test: run vmx's tests in the machine, on the kernel and vmx in out/
 # usage: test [cr8|boot|stress ...]
 . "$(dirname "$0")/fns"
-vtx
+virt
 for f in 9pc64 vmx bios.bin vga.bin
 do
 	test -f "$out/$f" || fatal "no out/$f: run build and fw"

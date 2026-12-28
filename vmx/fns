@@ -23,18 +23,34 @@ machine()
 		"$here/bin/run" vmx "vmx/$s" "$@"
 }
 
-# vtx: is there a VT-x to give the machine?
-vtx()
+# hasflags flag...: does the processor have them all?
+hasflags()
 {
 	local w
-	for w in vmx ept vpid unrestricted_guest
+	for w
 	do
-		grep -qw "$w" /proc/cpuinfo ||
-			fatal "no $w in /proc/cpuinfo: vmx needs Intel's VT-x, nested if this is a VM"
+		grep -qw "$w" /proc/cpuinfo || return
 	done
+}
+
+# virt: is there a VT-x or an SVM to give the machine?  tcg=1 does
+# without: QEMU then emulates an AMD processor and its SVM, slowly
+virt()
+{
+	local mod
+	[ -z "$tcg" ] || return 0
+	if hasflags vmx ept vpid unrestricted_guest
+	then
+		mod=kvm_intel
+	elif hasflags svm npt
+	then
+		mod=kvm_amd
+	else
+		fatal "vmx needs Intel's VT-x or AMD's SVM, nested if this is a VM: not in /proc/cpuinfo"
+	fi
 	test -w /dev/kvm || fatal "cannot write /dev/kvm"
-	grep -q '[Y1]' /sys/module/kvm_intel/parameters/nested ||
-		fatal "kvm_intel has nested=0"
+	grep -q '[Y1]' /sys/module/$mod/parameters/nested ||
+		fatal "$mod has nested=0"
 }
 
 # images: the guest's disks: disk0, which it boots, is yours; disk1

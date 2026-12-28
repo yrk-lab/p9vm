@@ -3,7 +3,7 @@
 # background; shot takes its picture, stop ends it
 # usage: win [gmem=2G]
 . "$(dirname "$0")/fns"
-vtx
+virt
 images
 rm -f "$out/run/ints" "$out/run/vmx.err"
 qemu="-vga none -device virtio-vga" timeout=${timeout:-86400} \
