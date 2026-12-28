@@ -2,6 +2,9 @@
 # 9front.rc: install 9front from its CD as a guest, start it from its
 # own disk, use its network, build libc, halt.  See guest.rc.
 guest=9front
+# the installed system knows its card by the address, and vmx makes up a
+# new one at each start
+if(~ $#nic 0) nic=ea:525400aa0009!ether0
 . vmx/guest.rc
 
 if(~ $new 1){
@@ -79,8 +82,7 @@ want 90 'bootargs is|^term% $'
 if(since | grep -s 'bootargs is') put ''
 want 120 '^term% $'
 say prompt
-# the prompt can come before the address
-ck dhcp 90 'for(i in `{seq 60}) grep -s ''/(120|96) '' /net/ipifc/*/status || sleep 1; grep -s ''/(120|96) '' /net/ipifc/*/status'
+ck dhcp 60 'grep -s ''/(120|96) '' /net/ipifc/*/status'
 ck dns 60 'echo github.com | ndb/dnsquery >/tmp/dns >[2]/dev/null && test -s /tmp/dns'
 # three: the first fetch after the start has come back empty now and then
 ck tls 90 'webfs; for(i in 1 2 3) hget https://9front.org/ >>/tmp/page; test -s /tmp/page'

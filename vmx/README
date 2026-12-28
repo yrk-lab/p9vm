@@ -102,20 +102,26 @@ set.  A machine that hangs hard needs its power button.
 Whole systems there
 
 9front.rc and alpine.rc also run on a Plan 9 machine that has the
-kernel and vmx under test installed, in this directory's parent and
-with img/ and out/ copied or mounted:
+kernel and vmx under test installed.  From p9vm's folder:
 
 	w=/tmp/guest
 	fw=vmx/out
 	iso=vmx/img/9front.iso
-	disk=/n/other/9front.img
+	disk=$home/9front.img
 	vmx=/bin/vmx
-	vmx/9front.rc
+	rc vmx/9front.rc
 
-The guest is on ether0's network (nic=) and gets its address there.
-A disk that is not there is made and installed on; one that is there
-is only started.  Look at /dev/kmesg afterwards, and at #X, where only
-clone may be left.
+and the same with alpine.  fw needs only bios.bin, which vmx/fw
+builds on Linux: copy it, and the CDs.  A disk that is not there is
+made and installed on; one that is there is only started, so remove
+it after an install that failed.
+
+The guest is on ether0's network and gets its address there.  On
+another card, 9front needs a fixed ether address too:
+nic=ea:525400aa0009!ether1.
+
+Look at /dev/kmesg afterwards, and at #X, where only clone may be
+left.
 
 Windows
 

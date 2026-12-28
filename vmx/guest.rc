@@ -105,7 +105,10 @@ new=()
 if(! test -e $disk) new=1
 
 # newdisk megabytes
-fn newdisk { dd -if /dev/zero -of $disk -bs 1 -count 1 -oseek `{echo $1 '* 1048576 - 1' | hoc} >[2]/dev/null }
+fn newdisk {
+	>$disk || exit disk
+	dd -if /dev/zero -of $disk -bs 1 -count 1 -oseek `{echo $1 '* 1048576 - 1' | hoc} >[2]/dev/null
+}
 
 # openiso: the CD image's files in $p/iso, until closeiso
 fn openiso {
