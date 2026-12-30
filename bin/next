@@ -1,0 +1,34 @@
+#!/bin/bash
+# next: make the root here/next from yrk-lab/9front's branch next, built on 9front
+# usage: next [commit]	(setup 9front first)
+. "$(dirname "$0")/../lib/fns"
+repo=https://github.com/yrk-lab/9front
+rev=${1:-next}
+root=$here/next
+test -d "$here/9front/rc" || fatal "no 9front root: setup 9front"
+test -e "$root" && fatal "$root is there already"
+
+# the release's root for what its sources do not have (programs to
+# start with, mail, users' files), then next's files over it
+{
+	mkdir "$root" &&
+		tar cC "$here/9front" --exclude=./dist --exclude=./cfg . | tar xC "$root" &&
+		mkdir "$root/cfg" &&
+		rm -rf "$root"/{rc,sys/src,sys/include,sys/man} &&
+		tmp=$(mktemp -d) &&
+		git init -q "$tmp" &&
+		git -C "$tmp" fetch -q --depth 1 "$repo" "$rev" &&
+		git -C "$tmp" archive FETCH_HEAD | tar xC "$root" &&
+		(cd "$root" && sh sys/lib/rootstub) &&
+		git -C "$tmp" rev-parse FETCH_HEAD >"$root/dist/commit" &&
+		rm -rf "$tmp"
+} || exit
+
+# the release's programs build it: next's are not run until all are there
+vols="next=$root src=$here" mem=${mem:-4G} cpus=${cpus:-$(nproc)} timeout=${timeout:-7200} \
+	sys=9front "$here/bin/run" mknext src/lib/next.rc >/dev/null || {
+	tail -n 50 "$here/work/mknext/log"
+	exit 1
+}
+rm -rf "$here/9front/cfg/mknext"
+cat "$root/dist/commit"

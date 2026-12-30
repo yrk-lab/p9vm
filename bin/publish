@@ -1,0 +1,57 @@
+#!/bin/bash
+# publish: push the image of the root here/$sys, as ghcr.io/yrk-lab/p9vm:$sys
+# usage: publish 9front|9legacy|next	(docker logged in; .github/workflows/ci.yml)
+. "$(dirname "$0")/../lib/fns"
+sys=$1
+repo=ghcr.io/yrk-lab/p9vm
+cd "$here" && test -d "$sys/rc" || fatal "no root $sys"
+
+# the registry fails a push now and then ("unknown blob"); another
+# push sends only what it lacks
+try()
+{
+	for i in 1 2 3
+	do
+		"$@" && return
+		sleep $((i * 10))
+	done
+	return 1
+}
+# Docker cannot hold images for Plan 9: a builder of its own makes
+# that one and pushes it
+native()
+{
+	docker buildx build --builder plan9 --push --platform plan9/amd64 \
+		--provenance=false "$@"
+}
+# one name for both: Docker takes the linux/amd64 image of it,
+# 9front's oci the plan9/amd64 one
+join()
+{
+	docker buildx imagetools create -t "$repo:$1" "$repo:$1-linux" "$repo:$1-plan9"
+}
+
+docker buildx create --name plan9 &&
+	docker build --build-arg sys="$sys" -t p9vm-tools . &&
+	printf 'FROM p9vm-tools\nCOPY . /9\n' |
+		docker build -t "$repo:$sys-linux" -f - "$sys" &&
+	try docker push "$repo:$sys-linux" &&
+	try native --build-arg sys="$sys" -t "$repo:$sys-plan9" -f native/Dockerfile . &&
+	try join "$sys" || exit
+test "$sys" = next || exit 0
+
+# next-clang: the same with clang, the package in next's catalogue
+read -r _ url sum <<<"$(grep '^tgz ' next/dist/replica/index/clang/source)"
+{
+	curl -fsSL -o clang.tgz "$url" &&
+		echo "${sum#sha256=}  clang.tgz" | sha256sum -c &&
+		mkdir -p clang &&
+		tar xzf clang.tgz -C clang --no-same-owner &&
+		chmod -R a+rwX clang &&
+		printf 'FROM %s\nCOPY . /9\n' "$repo:next-linux" |
+		docker build -t "$repo:next-clang-linux" -f - clang &&
+		try docker push "$repo:next-clang-linux" &&
+		printf 'FROM %s\nCOPY . /\n' "$repo:next-plan9" >clang.docker &&
+		try native -t "$repo:next-clang-plan9" -f clang.docker clang &&
+		try join next-clang
+} || exit

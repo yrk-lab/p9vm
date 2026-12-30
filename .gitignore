@@ -6,3 +6,7 @@
 /vmx/src/
 /vmx/out/
 /vmx/img/
+/next/
+/clang/
+/clang.tgz
+/clang.docker

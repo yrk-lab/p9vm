@@ -1,0 +1,22 @@
+#!/bin/rc
+# next.rc: build the sources of the root on /mnt/host/next into it,
+# on the 9front release, whose programs in /bin stay the release's
+rfork ne
+next=/mnt/host/next
+NPROC=`{wc -l </dev/sysstat}
+for(i in 386 acme amd64 arm arm64 lib mips power power64 rc sparc sparc64 spim sys 68000 68020)
+	bind $next/$i /$i || exit bind
+
+fn build {
+	echo $*
+	@{cd $1 && mk $*(2-)} >[2=1] || exit $1
+}
+
+# its compilers first, for the libraries and all else
+for(i in 6a 6c 6l)
+	build /sys/src/cmd/$i install
+mkdir /tmp/bin && cp /amd64/bin/^(6a 6c 6l) /tmp/bin && bind -b /tmp/bin /bin || exit bin
+build /sys/src release
+build /sys/src/9/pc64 install
+build /sys/src/9/pc64 clean
+exit ''

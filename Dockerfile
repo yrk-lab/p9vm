@@ -66,7 +66,7 @@ COPY --from=tools /out/plan9 /usr/local/plan9
 RUN mkdir -p /9 /vm/out
 # bin/run: every directory in /vm is a host dir; the rc on 17019, for
 # all to dial.  NAMESPACE: factotum's, a volume bin/fact shares
-ENV root=/9 out=/vm/out voldir=/vm vmsh=17019 addr= \
+ENV sys=$sys root=/9 out=/vm/out voldir=/vm vmsh=17019 addr= \
 	PLAN9=/usr/local/plan9 NAMESPACE=/ns
 ENV PATH=$PATH:$PLAN9/bin:/p9vm/bin
 LABEL org.opencontainers.image.source=https://github.com/yrk-lab/p9vm

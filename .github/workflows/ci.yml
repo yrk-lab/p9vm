@@ -2,9 +2,15 @@
 # on it twice: by bin/run on the runner, and by the system's image;
 # on main, publish the images with their roots, for Linux (QEMU) and
 # for Plan 9 (native/), and use the Linux ones: as a job's container,
-# and two machines by compose.
+# and two machines by compose.  next, 9front's branch of that name, is
+# only published: built anew each time, so also once a week.
 name: ci
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 3 * * 1'
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -16,7 +22,8 @@ jobs:
         sys: [9front, 9legacy]
     steps:
       - uses: actions/checkout@v7
-      - name: kvm, user namespaces, qemu
+      - &qemu
+        name: kvm, user namespaces, qemu
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -62,10 +69,10 @@ jobs:
         run: tail -n 40 work/*/console out/console 2>/dev/null || true
 
   # on main: each system's image with its root on /9, as
-  # ghcr.io/yrk-lab/p9vm:sys
+  # ghcr.io/yrk-lab/p9vm:sys, and next's with clang as :next-clang
   publish:
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     env:
       sys: ${{ matrix.sys }}
@@ -76,43 +83,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sys: [9front, 9legacy]
+        include:
+          - sys: 9front
+            base: 9front
+          - sys: 9legacy
+            base: 9legacy
+          - sys: next
+            base: 9front
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: dl
-          key: iso-${{ matrix.sys }}-${{ hashFiles(format('lib/{0}', matrix.sys)) }}
-      - run: bin/setup $sys
+          key: iso-${{ matrix.base }}-${{ hashFiles(format('lib/{0}', matrix.base)) }}
+      - run: bin/setup ${{ matrix.base }}
+      - *qemu
+      - name: build next
+        if: matrix.sys == 'next'
+        run: bin/next || { tail -n 40 work/mknext/console; exit 1; }
       - run: |
           echo "$token" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --build-arg sys=$sys -t p9vm-tools .
-          printf 'FROM p9vm-tools\nCOPY . /9\n' |
-            docker build -t ghcr.io/yrk-lab/p9vm:$sys -f - $sys
-          docker tag ghcr.io/yrk-lab/p9vm:$sys ghcr.io/yrk-lab/p9vm:$sys-linux
-          # the runner's Docker cannot hold images for Plan 9: a builder
-          # of its own makes that one and pushes it
-          docker buildx create --name plan9
-          native() {
-            docker buildx build --builder plan9 --push --platform plan9/amd64 \
-              --provenance=false --build-arg sys=$sys \
-              -t ghcr.io/yrk-lab/p9vm:$sys-plan9 -f native/Dockerfile .
-          }
-          # the registry fails a push now and then ("unknown blob");
-          # another push sends only what it lacks
-          try() {
-            for i in 1 2 3
-            do
-              "$@" && return
-              sleep $((i * 10))
-            done
-            return 1
-          }
-          # one name for both: Docker takes the linux/amd64 image of
-          # it, 9front's oci the plan9/amd64 one
-          try docker push ghcr.io/yrk-lab/p9vm:$sys-linux && try native &&
-            docker buildx imagetools create -t ghcr.io/yrk-lab/p9vm:$sys \
-              ghcr.io/yrk-lab/p9vm:$sys-linux ghcr.io/yrk-lab/p9vm:$sys-plan9
+          bin/publish $sys
 
   # the published image as a job's container, as another project's CI
   # would use it: the checkout is /vm/src
@@ -124,7 +115,7 @@ jobs:
       packages: read
     strategy:
       matrix:
-        sys: [9front, 9legacy]
+        sys: [9front, 9legacy, next, next-clang]
         kernel: ['']
         include:
           # 9legacy's 386 terminal: the same image and root

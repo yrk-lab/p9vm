@@ -18,7 +18,12 @@ of one root boot side by side.  An instance runs once at a time.
 	bin/setup [9front|9legacy]
 		make the root (9front/ or 9legacy/ here, or $root)
 		from the release's ISO, and u9fs
-	[sys=9front|9legacy] [vols='tag=/dir ...'] bin/run name [script [var=value...]]
+	bin/next [commit]
+		make the root next/ from 9front's sources in
+		yrk-lab/9front, branch next, built by the 9front
+		release in 9front/; its files are next's, its kernel
+		too, and dist/commit names the commit
+	[sys=9front|9legacy|next] [vols='tag=/dir ...'] bin/run name [script [var=value...]]
 		boot name, run script (a path in /mnt/host) with the
 		variables in its environment, print its output; the
 		exit status is the script's.  The first run makes the
@@ -112,8 +117,10 @@ virtio9p too), and so does kernel=386/9pcf.elf bin/run for an
 instance.  Under emulation (no /dev/kvm) the smoke test took as
 long as with KVM.
 
-Published, with its root on /9: ghcr.io/yrk-lab/p9vm:9front and
-ghcr.io/yrk-lab/p9vm:9legacy.
+Published, with its root on /9: ghcr.io/yrk-lab/p9vm:9front,
+ghcr.io/yrk-lab/p9vm:9legacy and ghcr.io/yrk-lab/p9vm:next, built
+anew each week.  ghcr.io/yrk-lab/p9vm:next-clang is next with clang
+in it, the package in its catalogue (dist(1)).
 
 	docker run --rm --device /dev/kvm --hostname t -v $PWD:/vm/src \
 		ghcr.io/yrk-lab/p9vm:9front src/test.rc

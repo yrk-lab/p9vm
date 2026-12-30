@@ -15,7 +15,7 @@ WORKDIR /9
 COPY $sys .
 # the container's user is none, and its files are its own copy: let it
 # write them.  The other systems' files and the release's are not used
-RUN rm -rf dist bootdisk.img 9load \
+RUN rm -rf dist/9front bootdisk.img 9load \
 	&& for i in 386 arm arm64; do \
 		rm -rf $i/bin $i/lib $i/9* $i/s9* $i/init; \
 	done \

@@ -1,0 +1,7 @@
+# next: 9front from its sources in yrk-lab/9front, branch next: bin/next
+# builds its root on the 9front release (as lib/9front, but no url),
+# with its own kernel, which has virtio9p(3)
+kernel=amd64/9pc64
+nic=e1000
+args=
+rootfs=virtio9p
